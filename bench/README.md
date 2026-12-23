@@ -36,14 +36,14 @@ the thing you measure.
 
 | Variant (dev set, 1 pass) | Recall | All needed skills |
 |---|---|---|
-| nothing | 66 % | 45/77 |
-| rules, soft wording ("load each that really applies") | 84 % | 60/77 |
-| reminder only | 84 % | 60/77 |
-| rules + reminder | 89 % | 65/77 |
-| rules v2, firm wording ("load them before any other action") | 94 % | 71/77 |
-| rules v2 + reminder | 93 % | 70/77 |
-| rules v2 + reminder + 17 skills hidden with `skillOverrides: name-only` | 95 % | 72/77, but 28/39 clean negatives |
-| rules v2 + reminder + 4 descriptions fixed | 96 % | 73/77 |
+| nothing | 66% | 45/77 |
+| rules, soft wording ("load each that really applies") | 84% | 60/77 |
+| reminder only | 84% | 60/77 |
+| rules + reminder | 89% | 65/77 |
+| rules v2, firm wording ("load them before any other action") | 94% | 71/77 |
+| rules v2 + reminder | 93% | 70/77 |
+| rules v2 + reminder + 17 skills hidden with `skillOverrides: name-only` | 95% | 72/77, but 28/39 clean negatives |
+| rules v2 + reminder + 4 descriptions fixed | 96% | 73/77 |
 
 The wording of the injected line moved recall more than any rule: "load each one that really applies" let Claude
 talk itself out of half the suggestions.
@@ -52,23 +52,23 @@ The last variant on the held-out **test** set, 2 passes each, against the untouc
 
 | | Pass 1 | Pass 2 |
 |---|---|---|
-| without, recall | 59.6 % | 54.5 % |
-| with, recall | 83.8 % | 84.8 % |
+| without, recall | 59.6% | 54.5% |
+| with, recall | 83.8% | 84.8% |
 | without, all needed skills | 42/77 | 38/77 |
 | with, all needed skills | 63/77 | 64/77 |
 | without, clean negatives | 40/40 | 39/40 |
 | with, clean negatives | 38/40 | 38/40 |
 
 On the **fresh** set (80 positives, 30 negatives, drawn after a last round of rule fixes), one pass each: recall
-74.1 % to 90.6 %, every needed skill in 59/80 to 72/80 requests, clean negatives 28/30 to 27/30.
+74.1% to 90.6%, every needed skill in 59/80 to 72/80 requests, clean negatives 28/30 to 27/30.
 
 The final version (after an independent review fixed the 5-skill cut, duplicates and pasted text), one pass on the
-fresh set: recall 92.9 %, every needed skill in 74/80, clean negatives 24/30 (most "extra" loads were the tool's own
+fresh set: recall 92.9%, every needed skill in 74/80, clean negatives 24/30 (most "extra" loads were the tool's own
 project skill while working inside that tool's repo).
 
 **Mid-session** (`midsession.py`): the real transcript is cut just before the prompt,
 copied into the isolated config and resumed with `claude -p --resume <id> --fork-session`. 28 prompts (23 needing
-skills): recall 43 % to 80 %, every needed skill in 8/23 to 18/23, clean negatives 5/5 to 4/5. Skills already
+skills): recall 43% to 80%, every needed skill in 8/23 to 18/23, clean negatives 5/5 to 4/5. Skills already
 loaded earlier in the session count as misses on both sides.
 
 The hook itself: median 21 ms and about 150 tokens of added context per prompt, measured over the test set.

@@ -4,5 +4,5 @@
   "plugins": [
     {"name": "skill-router", "source": "./", "description": "Make Claude Code load every skill that fits a prompt, measured on your own sessions."}
   ],
-  "description": "skill-router: Claude Code loads the right skills, all of them, and you can prove it."
+  "description": "skill-router: make Claude Code load every skill a prompt needs, and measure it."
 }

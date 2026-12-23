@@ -1,24 +1,27 @@
 # skill-router
 
-**Claude Code loads the skills that fit a prompt, all of them, and you can measure it on your own sessions.**
+A Claude Code plugin for people with many skills installed: it makes Claude load every skill a prompt needs, and
+ships a bench that measures the effect on your own sessions.
+
+[![tests](https://github.com/emoubarak/claude-skill-router/actions/workflows/tests.yml/badge.svg)](https://github.com/emoubarak/claude-skill-router/actions/workflows/tests.yml)
 
 With a handful of skills, Claude picks the right one. With a hundred, it does not: on my own prompts, replayed
-against my real setup, Claude loaded only **57 %** of the skills a request needed, and every needed skill in only
+against my real setup, Claude loaded only **57%** of the skills a request needed, and every needed skill in only
 **half** of the requests. Descriptions alone are not enough. "Check the Search Console alerts for the agency site"
 loaded the browser skill and skipped the SEO skill, whose description contains that exact phrase.
 
-skill-router is a `UserPromptSubmit` hook plus the bench that proved it works:
+skill-router is a `UserPromptSubmit` hook plus the bench that measures it:
 
 | Held-out prompts (77 needing skills, 40 needing none, 2 passes) | Without | With skill-router |
 |---|---|---|
-| Needed skills loaded (recall) | 57 % | **84 %** |
-| Requests where every needed skill loaded | 52 % | **82 %** |
-| Prompts needing no skill left clean | 99 % | 95 % |
+| Needed skills loaded (recall) | 57% | **84%** |
+| Requests where every needed skill loaded | 52% | **82%** |
+| Prompts needing no skill left clean | 99% | 95% |
 
-A third set drawn after the last fixes, never used for tuning, gave the same picture: recall 74 % to **93 %**, every
+A third set drawn after the last fixes, never used for tuning, gave the same picture: recall 74% to **93%**, every
 needed skill in 59/80 to **74/80** requests (final version, after an independent code review). Replayed **in the
-middle of real sessions** (the transcript cut just before the prompt, then `--resume`), 28 prompts: recall 43 % to
-**80 %**, every needed skill in 8/23 to **18/23**. A fifth set, drawn after the last rule fix: 82 % to **94 %**, 42/50 to
+middle of real sessions** (the transcript cut just before the prompt, then `--resume`), 28 prompts: recall 43% to
+**80%**, every needed skill in 8/23 to **18/23**. A fifth set, drawn after the last rule fix: 82% to **94%**, 42/50 to
 **47/50**, no change on prompts that need no skill (23/25 both).
 
 Measured with Claude Opus 5.5 in Claude Code 2.1.328, 80 to 95 skills per session depending on the repo (global,
@@ -36,9 +39,9 @@ On each prompt the hook adds one or two lines to Claude's context:
 2. **A reminder** that a request often needs several skills (content + video + ticket), so Claude does not stop at
    the first match.
 
-Each half alone gave the same gain on the dev set (66 % to 84 % recall), together 89 %, and 93 % once the injected
+Each half alone gave the same gain on the dev set (66% to 84% recall), together 89%, and 93% once the injected
 line said "before any other action" instead of "each one that really applies". Fixing four descriptions took it to
-96 %. The held-out numbers above are the honest ones.
+96% on that dev set, which was used for tuning; compare with the held-out numbers above.
 
 It costs about 150 tokens per prompt (median, measured) and about 20 ms. No model call, no server, no dependency.
 
@@ -77,17 +80,17 @@ text.
 
 The useful words are the ones you type, not the ones in the descriptions. `bench/extract.py` pulls every prompt from
 your transcripts with the skills Claude loaded after it: read the misses and copy your phrasing into the patterns.
-`bench/offline.py gold.jsonl` scores the rules alone in a second.
+`bench/offline.py gold.jsonl` scores the rules alone in a second (a rule only counts if its skill exists on the machine,
+as in the hook).
 
 ## Measure it on your own setup
 
 `bench/bench.py` replays a labelled set of your prompts through `claude -p` against a **copy** of `~/.claude`
 (`CLAUDE_CONFIG_DIR`), in each prompt's original directory, with a guard hook that lets Claude choose skills and read
 files but denies every action. Your real config, usage counters and history are untouched. Change one thing per copy
-(a hook, a description, a `skillOverrides` entry) and compare. The method, and what I learned from about 1,600 replays, is in
-[bench/README.md](bench/README.md).
+(a hook, a description, a `skillOverrides` entry) and compare. The method and the results are in [bench/README.md](bench/README.md).
 
-## Keep it honest
+## Keep the rules current
 
 Rules rot: you start a new project, you phrase things differently. `maintenance/review.py` reads the log the hook
 writes and your transcripts, and lists per skill: suggested then loaded, suggested and ignored (pattern too wide),
@@ -105,6 +108,21 @@ skill"). Run it weekly; with `--gold` it also re-scores the rules so an edit tha
 
 Also found on the way: a `description:` spanning several lines with a `: ` inside is not valid YAML, and Claude Code
 silently falls back to the skill's title. Quote it or use `>-`.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests
+```
+
+The tests run the hook as a subprocess with a temporary rules file and `HOME`. CI runs them on every push. The bench
+is not part of CI: it spends your Claude plan's usage.
+
+## Limits
+
+- Rules are regular expressions: a phrasing no rule covers gets only the generic reminder.
+- The hook suggests at most 5 skills per prompt and each skill once per session. Claude decides whether to load them.
+- The figures come from one user, prompts written in French, and one model. See [bench/README.md](bench/README.md).
 
 ## License
 
