@@ -1,0 +1,54 @@
+{
+ "read": "2026-11-15",
+ "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+ "unit": "$ per million tokens: input, output, cache read",
+ "tiers": [
+  {
+   "match": "haiku",
+   "price": [
+    0.1,
+    0.5,
+    0.01
+   ],
+   "long_price": [
+    0.5,
+    2.5,
+    0.05
+   ],
+   "long_above": 100000
+  },
+  {
+   "match": "sonnet",
+   "price": [
+    2,
+    10,
+    0.1
+   ]
+  },
+  {
+   "match": "opus",
+   "price": [
+    4,
+    20,
+    0.2
+   ]
+  }
+ ],
+ "exact": {
+  "claude-fable-5-2": [
+   8,
+   40,
+   0.2
+  ],
+  "claude-fable-5-1": [
+   10,
+   50,
+   0.25
+  ],
+  "claude-fable-5": [
+   10,
+   50,
+   1
+  ]
+ }
+}

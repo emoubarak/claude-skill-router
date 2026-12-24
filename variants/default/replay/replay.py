@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What /route really cost, measured on your Claude Code transcripts, against "everything on Opus at medium".
+"""What /route really cost, measured on your Claude Code transcripts, against "everything on the strongest tier".
 
     python3 replay.py --since 2026-10-09T08:00
 
@@ -9,10 +9,10 @@
   (the model does not move down inside a conversation, the effort can).
 A model switch writes the history to the cache again (1 h write = 2x input); changing only the effort keeps the cache on
 the models priced here (https://code.claude.com/docs/en/prompt-caching.md).
-Fable, which the router never picks, is counted as billed and left as is in the replayed rules.
+Models listed under `exact` in prices.json are counted as billed and left as they are in the replayed rules.
 
-Prices are list prices noted on 2026-11-15: check https://platform.claude.com/docs/en/about-claude/pricing and override
-them with MODEL_ROUTER_PRICES, a JSON file such as {"sonnet": [2, 10, 0.1]} ($ per million: input, output, cache read).
+Prices are in prices.json with the date they were read: check your vendor's pricing page and override them
+with MODEL_ROUTER_PRICES, a JSON file such as {"sonnet": [2, 10, 0.1]} ($ per million: input, output, cache read).
 MODEL_ROUTER_TRANSCRIPTS replaces the transcript globs (several separated by the path separator).
 
 A replay.json next to this script sets the same two things for good: {"transcripts": ["glob", ...], "prices": {...}}.
@@ -23,16 +23,31 @@ import collections
 import glob
 import json
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
-ORDER = ['haiku', 'sonnet', 'opus', 'max']
 DEFAULT_SOURCES = ['~/.claude/projects/*/*.jsonl']
 LOCAL_CONFIG = Path(__file__).with_name('replay.json')
 
-# $/M: input, output, cache read. Fable is priced per model id; `haiku_long` applies above 100K prompt tokens.
-FABLE = {'claude-fable-5-2': (8, 40, 0.20), 'claude-fable-5-1': (10, 50, 0.25), 'claude-fable-5': (10, 50, 1)}
-PRICES = {'opus': (4, 20, 0.20), 'sonnet': (2, 10, 0.10), 'haiku': (0.10, 0.50, 0.01), 'haiku_long': (0.50, 2.50, 0.05)}
+# Prices and model names are data: prices.json beside this script, with the date they were read. Tiers go from the
+# cheapest to the strongest; `exact` holds models the router never picks, counted as billed and left as they are.
+PRICE_FILE = Path(__file__).with_name('prices.json')
+PRICES, FIXED, TIERS = {}, {}, []
+
+
+def load_prices():
+    table = json.loads(PRICE_FILE.read_text(encoding='utf-8'))
+    local = local_config().get('prices', {})
+    if os.environ.get('MODEL_ROUTER_PRICES'):
+        with open(os.environ['MODEL_ROUTER_PRICES'], encoding='utf-8') as f:
+            local = {**local, **json.load(f)}
+    TIERS[:] = table['tiers']
+    PRICES.clear()
+    PRICES.update({t['match']: tuple(t['price']) for t in TIERS})
+    PRICES.update({f"{t['match']}_long": tuple(t['long_price']) for t in TIERS if 'long_price' in t})
+    PRICES.update({k: tuple(v) for k, v in local.items()})
+    FIXED.clear()
+    FIXED.update({k: tuple(v) for k, v in table.get('exact', {}).items()})
 
 
 def local_config():
@@ -45,24 +60,25 @@ def sources():
 
 
 def level(model, effort):
-    base = next((m for m in sorted(FABLE, key=len, reverse=True) if model.startswith(m)), None)
+    base = next((m for m in sorted(FIXED, key=len, reverse=True) if model.startswith(m)), None)
     if base:
         return base
-    kind = next((k for k in ('haiku', 'sonnet', 'opus') if k in model), None)
+    kind = next((t['match'] for t in TIERS if t['match'] in model), None)
     if kind is None:
-        raise ValueError(f'unknown model in the transcripts: {model} (add its price in replay.py)')
-    return 'max' if kind == 'opus' and effort in ('high', 'xhigh', 'max') else kind
+        raise ValueError(f'unknown model in the transcripts: {model} (add its price in prices.json)')
+    return 'max' if kind == TIERS[-1]['match'] and effort in ('high', 'xhigh', 'max') else kind
 
 
 def family(lv):
-    return 'opus' if lv in ('opus', 'max') else lv
+    return TIERS[-1]['match'] if lv == 'max' else lv
 
 
 def price(lv, prompt):
-    if lv in FABLE:
-        return FABLE[lv]
-    if lv == 'haiku' and prompt > 100_000:
-        return PRICES['haiku_long']
+    if lv in FIXED:
+        return FIXED[lv]
+    tier = next(t for t in TIERS if t['match'] == family(lv))
+    if 'long_above' in tier and prompt > tier['long_above']:
+        return PRICES[f'{family(lv)}_long']
     return PRICES[family(lv)]
 
 
@@ -73,7 +89,7 @@ def cost(lv, i, o, read, write):
 
 def stamp(text):
     moment = datetime.fromisoformat(text.replace('Z', '+00:00'))
-    return (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)).timestamp()
+    return (moment if moment.tzinfo else moment.replace(tzinfo=UTC)).timestamp()
 
 
 def load(since):
@@ -132,32 +148,30 @@ def old_rule(wanted, cur):
 
 
 def current_rule(wanted, cur):
-    if wanted in FABLE or cur in FABLE:
+    if wanted in FIXED or cur in FIXED:
         return wanted
-    if cur is None or ORDER.index(wanted) >= ORDER.index(cur) or family(wanted) == family(cur):
+    order = [t['match'] for t in TIERS]
+    if cur is None or order.index(family(wanted)) >= order.index(family(cur)):
         return wanted
-    return 'opus' if cur == 'max' else cur
+    return family(cur)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--since', required=True, help='UTC timestamp, e.g. 2026-10-09T08:00')
     since = parser.parse_args().since
-    PRICES.update({k: tuple(v) for k, v in local_config().get('prices', {}).items()})
-    if os.environ.get('MODEL_ROUTER_PRICES'):
-        with open(os.environ['MODEL_ROUTER_PRICES'], encoding='utf-8') as f:
-            PRICES.update({k: tuple(v) for k, v in json.load(f).items()})
+    load_prices()
     sessions = load(since)
     counted = [r for rows in sessions.values() for r in rows if r['counted']]
     if not counted:
         print(f'no main-thread call since {since} in: {", ".join(sources())}')
         return
     real = sum(cost(r['lv'], r['i'], r['o'], r['read'], r['write']) for r in counted)
-    base = replay(sessions, lambda wanted, cur: 'opus')[0]
+    base = replay(sessions, lambda wanted, cur: TIERS[-1]['match'])[0]
     mix = collections.Counter(r['lv'] for r in counted)
     print(f'since {since}: {len(sessions)} sessions, {len(counted)} main-thread calls')
     print('levels: ' + ', '.join(f'{k} {v} ({100 * v / len(counted):.0f} %)' for k, v in mix.most_common()))
-    print(f'reference, all Opus medium (estimated): {base:.2f} $')
+    print(f'reference, all on the strongest tier (estimated): {base:.2f} $')
     print(f'actual (billed): {real:.2f} $, {100 * (real / base - 1):+.1f} %')
     for name, rule in (('go back down at every request, replayed', old_rule), ('current rule, replayed', current_rule)):
         total, switches = replay(sessions, rule)

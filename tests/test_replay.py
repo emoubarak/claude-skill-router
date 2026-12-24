@@ -10,7 +10,8 @@ REPLAY = Path(__file__).resolve().parent.parent / 'variants/default/replay/repla
 
 
 def call(number, model, read, write):
-    usage = {'input_tokens': 10, 'output_tokens': 100, 'cache_read_input_tokens': read, 'cache_creation_input_tokens': write}
+    usage = {'input_tokens': 10, 'output_tokens': 100, 'cache_read_input_tokens': read,
+'cache_creation_input_tokens': write}
     return {'type': 'assistant', 'timestamp': f'2026-01-01T10:0{number}:00Z', 'effort': 'medium',
             'message': {'id': f'msg_{number}', 'model': model, 'usage': usage}}
 
@@ -35,8 +36,9 @@ class ReplayTest(unittest.TestCase):
     def test_replay_json_beside_the_script_sets_the_sources(self):
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp, 'replay.py')
-            script.write_text(REPLAY.read_text(encoding='utf-8'), encoding='utf-8')
-            Path(tmp, 's.jsonl').write_text(json.dumps(call(1, 'claude-opus-5-5', 0, 20000)), encoding='utf-8')
+            script.write_text(REPLAY.read_text(encoding='utf-8'), encoding='utf-8')  # noqa: E501
+            Path(tmp, 'prices.json').write_text(REPLAY.with_name('prices.json').read_text(encoding='utf-8'), encoding='utf-8')
+            Path(tmp, 's.jsonl').write_text(json.dumps(call(1, 'claude-opus-5-5', 0, 20000)), encoding='utf-8')  # noqa: E501
             Path(tmp, 'replay.json').write_text(json.dumps({'transcripts': [str(Path(tmp, '*.jsonl'))]}), encoding='utf-8')
             env = {k: v for k, v in os.environ.items() if not k.startswith('MODEL_ROUTER_')}
             result = subprocess.run([sys.executable, str(script), '--since', '2026-01-01T00:00'],

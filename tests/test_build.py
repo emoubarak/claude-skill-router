@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -12,7 +13,7 @@ BUILD = ROOT / 'tools/build.py'
 
 def build(*args, env=None):
     clean = {k: v for k, v in os.environ.items() if not k.startswith('MODEL_ROUTER_')}
-    return subprocess.run([sys.executable, str(BUILD), *args], capture_output=True, text=True, env={**clean, **(env or {})})
+    return subprocess.run([sys.executable, str(BUILD), *args], capture_output=True, text=True, env={**clean, **(env or {})})  # noqa: E501
 
 
 class BuildTest(unittest.TestCase):
@@ -35,14 +36,17 @@ class BuildTest(unittest.TestCase):
         self.assertIn("plugin: 'model-router'", self.read('router-core.ts'))
 
     def test_instance_config_is_merged(self):
-        config = {'routes': {'haiku': {'model': 'my-model'}}, 'classifier': {'keyEnv': 'MY_KEY'}}
+        config = {'routes': {'haiku': {'model': 'my-model'}}, 'text': {'set': 'Routage : {mode}.'}}
         (self.instance / 'config.json').write_text(json.dumps(config), encoding='utf-8')
         result = build('--out', str(self.out), env={'MODEL_ROUTER_INSTANCE': str(self.instance)})
         self.assertEqual(result.returncode, 0, result.stderr)
+        toml = tomllib.loads((self.out / 'config.toml').read_text(encoding='utf-8'))
+        self.assertEqual(toml['levels'][0]['model'], 'my-model')
+        self.assertEqual(toml['levels'][0]['effort'], 'low')
         classify = self.read('classify.ts')
-        self.assertIn('"model": "my-model"', classify)
-        self.assertIn('"effort": "low"', classify)
-        self.assertIn("$.env.get('MY_KEY')", self.read('variant.ts'))
+        self.assertIn('Routage : {mode}.', classify)
+        self.assertIn(str(self.out.resolve() / 'config.toml'), classify)
+        self.assertNotIn('my-model', classify)
         self.assertFalse((self.out / 'config.json').exists())
 
     def test_check_ignores_the_header_and_reports_drift(self):
@@ -81,9 +85,10 @@ class BuildTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(self.out.exists())
 
-    def test_bad_key_name_is_refused(self):
-        (self.instance / 'config.json').write_text('{"classifier": {"keyEnv": "x\'); bad("}}', encoding='utf-8')
-        self.assertNotEqual(build('--instance', str(self.instance), '--out', str(self.out)).returncode, 0)
+    def test_the_default_build_names_no_model(self):
+        build('--out', str(self.out))
+        self.assertFalse((self.out / 'config.toml').exists())
+        self.assertNotIn('"model"', self.read('classify.ts').split('// The fixed ladder')[0])
 
 
 if __name__ == '__main__':

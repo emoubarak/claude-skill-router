@@ -1,5 +1,6 @@
 import { LEVELS, familyOf } from './classify'
 import type { Effort, Level } from './classify'
+import { prepare, step } from './turn'
 import { classifyPrompt, config } from './variant'
 
 // The state machine shared by every router variant: commands, session lifecycle, the "model only moves up" rule, the status line.
@@ -16,6 +17,9 @@ export type RouterConfig<V> = {
   decide: (verdict: V | undefined, current: Level | undefined) => Level | undefined
   sourceOf?: (verdict: V | undefined) => string | undefined
   sensitive?: (prompt: string) => boolean // forces Opus without classifying
+  // Optional, for a variant whose levels come from outside (with its own turn.ts).
+  order?: () => readonly string[] // level names, weakest first
+  familyOf?: (model: string | undefined) => Level | undefined
   text: {
     description: string
     argumentHint: string
@@ -56,6 +60,7 @@ let lastSource: string | undefined
 // The session's own effort at the last main-thread turn (the router's per-turn effort never changes it): a different one
 // at the next turn is a change by hand (shift+up/down, ctrl+x =/-, the effort slider) that sent no command.
 let sessionEffort: { model: string; effort: string } | undefined
+let appliedEffort: string | undefined
 // A /model or /effort opened without an argument, whose outcome the transcript tells once the picker has closed.
 let pick: { kind: 'model' | 'effort'; from: number } | undefined
 
@@ -133,7 +138,7 @@ function show($: any) {
   const level = levelNow()
   $.ui.status(
     level
-      ? cfg.text.status({ mode, level, effort: cfg.routes[level].effort, source: auto(mode) ? lastSource : undefined, answered })
+      ? cfg.text.status({ mode, level, effort: appliedEffort ?? cfg.routes[level]?.effort, source: auto(mode) ? lastSource : undefined, answered })
       : undefined,
   )
 }
@@ -172,6 +177,7 @@ async function manual($: any, e: any, next: any, kind: 'model' | 'effort') {
 export function registerRouter(on: any): void {
   {
     on('session.start', async ($, e, next) => {
+      await prepare($)
       await $.command.register({
         name: 'route',
         description: cfg.text.description,
@@ -206,6 +212,7 @@ export function registerRouter(on: any): void {
     })
 
     on('command.run', { command: 'route' }, async ($, e) => {
+      await prepare($)
       const wanted = e.args.trim().toLowerCase()
       if (!wanted) {
         return { text: cfg.text.current(mode, route) }
@@ -280,9 +287,10 @@ export function registerRouter(on: any): void {
 
         return next(e)
       }
+      await prepare($)
       // Two prompts close together: only the answer to the last one counts.
       const ticket = ++asked
-      const { verdict, note: classifierNote } = await classifyPrompt($, prompt, mode)
+      const { verdict, note: classifierNote } = await classifyPrompt($, prompt, mode, fresh ? undefined : (route ?? floor))
       note = classifierNote
       if (ticket !== asked) {
         return next(e)
@@ -295,7 +303,7 @@ export function registerRouter(on: any): void {
         await persist($)
       }
       // A prompt slipped into a running turn can move it up, never down.
-      if (route && e.turnId && pinned?.turnId === e.turnId && LEVELS.indexOf(route) > LEVELS.indexOf(pinned.level)) {
+      if (route && e.turnId && pinned?.turnId === e.turnId && (cfg.order?.() ?? LEVELS).indexOf(route) > (cfg.order?.() ?? LEVELS).indexOf(pinned.level)) {
         pinned = { ...pinned, level: route }
       }
       show($)
@@ -310,7 +318,7 @@ export function registerRouter(on: any): void {
         fresh = false
         // No level was chosen for this first turn (routing off, a slow classifier, a command): the cache is warm on the
         // model that actually answered, so later verdicts must not go below it.
-        floor ??= familyOf(e.model)
+        floor ??= (cfg.familyOf ?? familyOf)(e.model)
         await persist($)
       }
       // The session's effort moved between two turns on the same model: changed by hand without a command.
@@ -332,8 +340,13 @@ export function registerRouter(on: any): void {
       if (e.model !== pinned.engineModel) {
         return yield* next(e)
       }
-      const { model, effort } = cfg.routes[pinned.level]
-      const result = yield* next({ ...e, model, effort })
+      const target = await step($, { level: pinned.level, model: e.model, effort: e.effort, forced: !auto(mode) })
+      if (!target) {
+        return yield* next(e)
+      }
+      const { model, effort } = target
+      appliedEffort = effort
+      const result = yield* next(effort ? { ...e, model, effort } : { ...e, model })
       const usage = result.usage
       lastModel = usage?.model ?? lastModel
       if (usage?.model && usage.model !== answered) {
@@ -353,7 +366,7 @@ export function registerRouter(on: any): void {
         return done
       }
 
-      return { text: cfg.text.turn(lastModel, cfg.routes[level].effort) }
+      return { text: cfg.text.turn(lastModel, (appliedEffort ?? cfg.routes[level]?.effort) as Effort) }
     })
   }
 }

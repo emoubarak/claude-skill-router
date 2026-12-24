@@ -1,0 +1,6 @@
+name = "model-router"
+summary = "Send a task to the right model by rules you write."
+command = "model-router"
+skill = "skills/model-router"
+approvals = false
+engine = true

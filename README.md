@@ -1,100 +1,113 @@
 # model-router
 
-A Claude Code plugin that picks the model and effort (Haiku, Sonnet or Opus) for each prompt you type, for people who do
-not want to run every "rename this" on the same model as "redesign this".
+Send a task to the right model by rules you write, for people who do not want to run every "rename this" on the same
+model as "redesign this". Levels, model ids, engines and the classifier are all yours: nothing is built in.
 
 [![tests](https://github.com/emoubarak/model-router/actions/workflows/tests.yml/badge.svg)](https://github.com/emoubarak/model-router/actions/workflows/tests.yml)
 
-It is not [claude-skill-router](https://github.com/emoubarak/claude-skill-router), which makes Claude load the right
-skills. This one only chooses the model and the effort.
-
-## Features
-
-- Each prompt is classified into four levels: Haiku low, Sonnet medium, Opus medium, Opus xhigh (all configurable).
-- Inside a conversation the model only moves up, because a model switch writes the history to the prompt cache again.
-  Effort can come back down. A new conversation or `/clear` chooses freely; a compaction does not.
-- An unsure verdict moves up one level, never as far as Opus xhigh.
-- `/route auto|off|haiku|sonnet|opus|max`.
-- Your choice wins: `/model`, `/effort`, their pickers, an effort changed with the keyboard, or launching with `--model`
-  or `--effort` turns routing off (a `CLAUDE_ROUTE` mode overrides the launch flags).
-- A prompt that mentions a password goes to Opus without being sent anywhere; other prompts are sent with token-shaped
-  strings masked.
-- A report of what routing cost on your own transcripts (`replay/replay.py`).
-
-## What leaves your machine
-
-Classification is done by the TypeSafe API (model `jev-latest`). Each classified prompt, plus the end of the assistant's
-previous message, is sent to `api.typesafe.ai`. Masking is pattern matching: it catches common token formats, not every
-secret. The password rule looks at your prompt only: if the assistant's reply repeats a password, the end of that reply
-goes out with your next prompt, and masking does not recognise an ordinary password. Do not use it on text you may not
-send to a third party. Without `TYPESAFE_API_KEY` nothing is sent and your `/model` choice stays, except for a prompt
-that mentions a password, which still goes to Opus in `auto`; `/route <level>` still works.
-
-## Scope
-
-- Owns the choice of model and effort for each classified prompt, `/route`, and the cost report.
-- Does not run the task, route subagents or load skills.
-- Works with Claude Code only, as a [plugin](https://code.claude.com/docs/en/plugins).
-- Needs a TypeSafe key for automatic routing. Without it, see [What leaves your machine](#what-leaves-your-machine).
-
-## Data sources
-
-Links checked 2026-12-24.
-
-- Your prompt and the end of the previous reply: read from the session, sent to the official [TypeSafe](https://docs.typesafe.ai) API (`api.typesafe.ai`).
-- Cost report: local transcripts under `~/.claude/projects`, with a price table written in `replay.py`.
-
-## Requirements
-
-- Claude Code with plugin hooks modules (tested with 2.1.357).
-- Python 3 to build the plugin.
-- A TypeSafe API key for automatic routing.
+It is not [claude-skill-router](https://github.com/emoubarak/claude-skill-router), which suggests skills.
 
 ## Install
 
-```bash
+Linux or macOS, Python 3.11 or later, no dependencies.
+
+```sh
 git clone https://github.com/emoubarak/model-router
-cd model-router
+ln -s "$PWD/model-router/model-router" ~/.local/bin/model-router   # or: uv tool install ./model-router
+model-router install
+model-router doctor
+```
+
+Then fill in `~/.config/model-router/config.toml`, starting from [examples/config.toml](examples/config.toml).
+
+## Use
+
+```sh
+printf 'rename foo to bar' | model-router route          # level, model, effort and warnings, as JSON
+printf 'why does this deadlock?' | model-router run      # the same, then sent to that level's engine
+model-router route --floor your-main-model "fix a typo"  # never below the model you picked
+model-router models                                      # unknown or superseded model ids
+```
+
+Put a private task on stdin, not on the command line. `model-router --help` lists every verb.
+
+### Claude Code adapter
+
+A plugin that routes each prompt you type. It calls the command above, so both read the same rules.
+
+```sh
 python3 tools/build.py
-claude plugin validate dist/model-router
 claude --plugin-dir dist/model-router
 ```
 
-To load it in every session, build into your skills folder:
-`python3 tools/build.py --out ~/.claude/skills/model-router`. Export `TYPESAFE_API_KEY` before starting `claude`.
+To load it in every session, build into your skills folder with `--out ~/.claude/skills/model-router`. Needs Claude
+Code with plugin hooks modules (tested with 2.1.357). See [docs/instance.md](docs/instance.md).
 
-Sessions start in `auto`. `claude -p` is routed only with `CLAUDE_ROUTE=auto`. If you open the model picker with Alt+P,
-bind it to `command:model` in `~/.claude/keybindings.json`, otherwise that choice is not seen.
+- `/route auto|off|<level>`.
+- Your choice wins: `/model`, `/effort`, their pickers, an effort changed with the keyboard, or `--model` and `--effort`
+  at launch turn routing off.
+- **Never below the model you picked.** Routing only replaces your session's model with a strictly higher one, never
+  lowers your effort, and leaves a model it cannot place alone. To save money, start sessions on the lowest model you
+  accept and let it move up. `/route <level>` is a choice of yours and can go lower.
+- Inside a conversation the model only moves up, because a switch writes the history to the prompt cache again.
 
-To change models, criteria, wording or the classifier endpoint, see [docs/instance.md](docs/instance.md).
+## Configuration
+
+`~/.config/model-router/config.toml`; `MODEL_ROUTER_HOME` moves the folder, `MODEL_ROUTER_CONFIG` names the file. Keys go
+in `secrets.env` beside it (mode 600) or in the environment.
+
+| Table | What it sets |
+|---|---|
+| `[[levels]]` | weakest first: `name`, `model`, `effort`, `criteria`, `also` (ids that count as this level), `min_confidence`, `explicit_only`, `engine` |
+| `[engine]` | what `run` calls: `type = "command"` (any CLI agent, `{model}` and `{effort}` filled in) or `"openai"` (any compatible endpoint: `base_url`, `api_key_env`) |
+| `[classifier]` | `type = "rules"` (default), `"engine"` (a local model or an API) or `"systemone"` (a choice API: `url`, `model`, `key_env`) |
+| `[[rules]]`, `default_level` | for `rules`: `pattern` and `level` |
+| `[safety]` | `sensitive_pattern`, `sensitive_level`, `keep_effort` |
+| `[catalog]`, `[superseded]` | where existing ids are listed (`url`, `command`, `file`), and replacements you declare |
+
+A configured id is reported as superseded when the catalog, a session or `[superseded]` shows a higher version of it, and
+as unknown when a catalog is configured and does not list it. Without a catalog, unknown ids cannot be detected.
+
+A 0.1 `config.json` is converted with `model-router migrate config.json`; `tools/build.py --instance` does it by itself.
+
+## Scope
+
+- Owns the choice of level, model and effort, and, in the Claude Code adapter, `/route` and a cost report.
+- Leaves running the task to the engine or the harness. Does not route subagents or load skills.
+- The only hook adapter is for Claude Code. Any other harness or script uses `route` or `run`.
+
+## Data sources
+
+| Data | Source | How | Why not an official API |
+|---|---|---|---|
+| Task and end of the previous reply | the caller | stdin, or the Claude Code hook | |
+| Verdict | your classifier: local rules, your engine, or your `systemone` endpoint | local, or HTTPS | |
+| Model ids | your `[catalog]`, and models seen in sessions (`~/.local/state/model-router`) | file, command or `/models` | |
+| Cost report | local transcripts under `~/.claude/projects`, prices in `replay/prices.json` | file reads | |
+
+With `rules`, nothing leaves your machine. With another classifier, the prompt and the end of the previous reply are
+sent to the service you configured, with token-shaped strings masked. A prompt matching `sensitive_pattern` is never
+sent. Masking is pattern matching: it does not recognise an ordinary password in the previous reply.
+
+## Works with
+
+Nothing required. Works with any CLI agent or OpenAI-compatible endpoint you name; without an `[engine]`, `route` still
+works and `run` does not.
 
 ## Tests
 
-```bash
+```sh
 python3 -m unittest discover -s tests
 python3 tools/build.py && claude plugin test dist/model-router
 ```
 
-Both run offline and need no account: the classifier and the engine are stubbed. They do not check that a live session
-accepts the configured model names or that the classifier picks good levels.
+Both run offline: classifiers, the command and the harness are stubbed.
 
-## Design
+## Limits
 
-- `core/` holds the state machine and the level rules; a variant holds how a prompt is classified. `tools/build.py`
-  copies them into one folder.
-- The configuration is written into the plugin at build time, so `classify.ts` has no imports and the plugin name is a
-  literal, as the hooks engine requires for `$.state`. The cost: rebuild after each change.
-- The classifier gets short criteria and at most 2.5 s; past that the turn keeps the current level.
-- The level criteria ask for the lowest level that is enough, and the code then leans upward: low confidence moves up,
-  Haiku needs 0.85.
-
-## Known limits
-
-- The `--model` / `--effort` launch check reads `/proc/self/cmdline`, so it works on Linux only.
-- One classifier protocol (TypeSafe). Another needs your own variant.
-- Subagents are not routed.
-- The status line shows the model the API reports; the effort shown is the one requested.
-- The default routes use model aliases. The tests stub the engine, so set full model ids if a session rejects an alias.
+- The launch-flag check of the adapter reads `/proc/self/cmdline`, so it works on Linux only.
+- The adapter starts the command once per prompt and once per new (level, model, effort).
+- Versions are read from model ids. A vendor that renames a line instead of numbering it needs `[superseded]`.
 
 ## License
 

@@ -27,39 +27,22 @@ built, so rebuild after a change.
 Both variables are ignored when `--variant` is given. Keep your folder for this config only: everything in it is copied
 into the plugin.
 
-## Keys
+## What goes where
 
-| Key | What it sets |
-|---|---|
-| `routes.<haiku,sonnet,opus,max>` | `model` (alias or full id) and `effort` of each level |
-| `classifier` | `url`, `model`, `keyEnv` (name of the variable holding the API key), `timeoutMs`, `haikuSure` (confidence needed for Haiku), `promptChars` and `previousChars` (how much text is sent) |
-| `defaultMode` | mode of a new session: `auto`, `off` or a level |
-| `people` | prompt origins that are classified |
-| `envOnly` | origins classified only when `CLAUDE_ROUTE=auto` |
-| `sensitivePattern` | prompts matching it (case insensitive) go to Opus and are not sent |
-| `request` | what is sent to the classifier: page title, goal, rules, the two labels, the criteria of each level, question and choice keys |
-| `text` | every line the plugin shows; `{name}` placeholders are filled in |
+The folder may hold a `config.toml` (the keys are in the [README](../README.md#configuration)): it is copied into the
+plugin, which passes it to `model-router`. Without one, the command reads its usual config.
 
-## Example: criteria in another language, pinned model ids
+`config.json` sets the plugin's own settings: `text` (every line it shows; `{name}` placeholders are filled in),
+`defaultMode` (`auto`, `off` or a level), `people` (prompt origins that are classified), `envOnly` (origins classified
+only when `CLAUDE_ROUTE=auto`), `command` (how to start `model-router`; by default this clone) and `timeoutMs`.
 
-```json
-{
-  "routes": {
-    "haiku": { "model": "claude-haiku-5-5" },
-    "opus": { "model": "claude-opus-5-5" }
-  },
-  "sensitivePattern": "\\b(sudo|password|passwort)\\b",
-  "request": {
-    "level": { "criteria": { "haiku": "Einfache, mechanische Arbeit." } }
-  },
-  "text": { "set": "Routing: {mode}." }
-}
-```
+A `config.json` from 0.1 (`routes`, `classifier`, `request`, `sensitivePattern`) still builds: those keys are converted
+into `config.toml`. Its `hooks/router.test.ts`, if any, tests 0.1 behaviour and needs rewriting.
 
 ## A variant kept elsewhere
 
-A variant is a folder with `.claude-plugin/plugin.json`, `hooks/` (`hooks.json`, `register.ts`, `classify.ts` holding the
-`// @@LEVELS@@` marker, `variant.ts`, tests) and `types/`. `variant.ts` exports `config` (see `RouterConfig` in
+A variant has its own levels and classifier, without the command. It is a folder with `.claude-plugin/plugin.json`, `hooks/` (`hooks.json`, `register.ts`, `classify.ts` holding the
+`// @@LEVELS@@` marker, `variant.ts`, tests, and `turn.ts` if its levels come from outside; else `core/turn.ts` is used) and `types/`. `variant.ts` exports `config` (see `RouterConfig` in
 `core/router-core.ts`) and `classifyPrompt`. Use it to classify prompts another way while keeping the state machine:
 
 ```bash
@@ -71,7 +54,7 @@ python3 tools/build.py --variant ~/my-variants/other --out /where/the/plugin/goe
 ## Cost report
 
 `replay/replay.py` (inside the built plugin) reads `~/.claude/projects`. `MODEL_ROUTER_TRANSCRIPTS` replaces that glob and
-`MODEL_ROUTER_PRICES` overrides the price table. To set them for good, put `replay/replay.json` in your folder:
+`MODEL_ROUTER_PRICES` overrides the prices of `replay/prices.json`. To set them for good, put `replay/replay.json` in your folder:
 
 ```json
 { "transcripts": ["~/.claude/projects/*/*.jsonl", "~/other-machine/projects/*/*.jsonl"] }

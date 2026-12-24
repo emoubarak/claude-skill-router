@@ -1,6 +1,6 @@
 {
   "name": "model-router",
-  "version": "0.1.0",
-  "description": "Routes each prompt to Haiku, Sonnet or Opus with a matching effort, using an external classifier",
+  "version": "0.2.0",
+  "description": "Claude Code adapter of model-router: routes each prompt by your rules, never below the model you picked",
   "types": "./types/index.d.ts"
 }
