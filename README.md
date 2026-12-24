@@ -30,6 +30,20 @@ goes out with your next prompt, and masking does not recognise an ordinary passw
 send to a third party. Without `TYPESAFE_API_KEY` nothing is sent and your `/model` choice stays, except for a prompt
 that mentions a password, which still goes to Opus in `auto`; `/route <level>` still works.
 
+## Scope
+
+- Owns the choice of model and effort for each classified prompt, `/route`, and the cost report.
+- Does not run the task, route subagents or load skills.
+- Works with Claude Code only, as a [plugin](https://code.claude.com/docs/en/plugins).
+- Needs a TypeSafe key for automatic routing. Without it, see [What leaves your machine](#what-leaves-your-machine).
+
+## Data sources
+
+Links checked 2026-12-24.
+
+- Your prompt and the end of the previous reply: read from the session, sent to the official [TypeSafe](https://docs.typesafe.ai) API (`api.typesafe.ai`).
+- Cost report: local transcripts under `~/.claude/projects`, with a price table written in `replay.py`.
+
 ## Requirements
 
 - Claude Code with plugin hooks modules (tested with 2.1.357).
