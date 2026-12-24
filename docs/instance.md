@@ -24,6 +24,9 @@ built, so rebuild after a change.
 | `MODEL_ROUTER_INSTANCE` | your folder (same as `--instance`) | none |
 | `MODEL_ROUTER_OUT` | output folder (same as `--out`) | `dist/<plugin name>` |
 
+Both variables are ignored when `--variant` is given. Keep your folder for this config only: everything in it is copied
+into the plugin.
+
 ## Keys
 
 | Key | What it sets |

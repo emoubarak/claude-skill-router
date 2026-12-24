@@ -6,6 +6,7 @@
 --variant   a variant folder (default: variants/default). It can live in another repository.
 --instance  your own folder, laid over the variant; its config.json is merged over the variant's settings.json.
             Default: $MODEL_ROUTER_INSTANCE, or none.
+            Both environment defaults apply to the default variant only, never when --variant is given.
 --out       where to write the plugin. Default: $MODEL_ROUTER_OUT, or dist/<plugin name>.
 --check     write nothing; exit 1 if --out differs from what the build would write (the header line is ignored).
 """
@@ -53,6 +54,8 @@ def build(variant, instance, stage):
     name = json.loads((stage / '.claude-plugin/plugin.json').read_text(encoding='utf-8'))['name']
     settings_file, config_file = stage / 'settings.json', stage / 'config.json'
     classify = stage / 'hooks/classify.ts'
+    if config_file.exists() and not settings_file.exists():
+        sys.exit(f'config.json given, but variant {variant.name} has no settings.json to merge it over')
     if settings_file.exists():
         settings = json.loads(settings_file.read_text(encoding='utf-8'))
         if config_file.exists():
@@ -63,6 +66,7 @@ def build(variant, instance, stage):
         literal = json.dumps(settings, ensure_ascii=False, indent=2)
         replace(classify, '// @@SETTINGS@@\n', f'export const SETTINGS = {literal}\n\n')
         replace(stage / 'hooks/variant.ts', '@@KEY_ENV@@', key_env)
+        replace(classify, "'@@URL@@'", json.dumps(settings['classifier']['url']))
         settings_file.unlink()
         config_file.unlink(missing_ok=True)
     replace(classify, '// @@LEVELS@@\n', (HERE / 'core/levels.ts').read_text(encoding='utf-8').rstrip() + '\n')
@@ -85,12 +89,15 @@ def content(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--variant', default=str(HERE / 'variants/default'))
-    parser.add_argument('--instance', default=os.environ.get('MODEL_ROUTER_INSTANCE') or None)
-    parser.add_argument('--out', default=os.environ.get('MODEL_ROUTER_OUT') or None)
+    parser.add_argument('--variant')
+    parser.add_argument('--instance')
+    parser.add_argument('--out')
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
-    variant = Path(args.variant).expanduser().resolve()
+    if not args.variant:
+        args.instance = args.instance or os.environ.get('MODEL_ROUTER_INSTANCE')
+        args.out = args.out or os.environ.get('MODEL_ROUTER_OUT')
+    variant = Path(args.variant or HERE / 'variants/default').expanduser().resolve()
     instance = Path(args.instance).expanduser().resolve() if args.instance else None
     for folder in filter(None, (variant, instance)):
         if not folder.is_dir():

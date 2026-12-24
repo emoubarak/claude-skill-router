@@ -13,7 +13,7 @@ skills. This one only chooses the model and the effort.
 - Each prompt is classified into four levels: Haiku low, Sonnet medium, Opus medium, Opus xhigh (all configurable).
 - Inside a conversation the model only moves up, because a model switch writes the history to the prompt cache again.
   Effort can come back down. A new conversation or `/clear` chooses freely; a compaction does not.
-- An unsure verdict moves up one level.
+- An unsure verdict moves up one level, never as far as Opus xhigh.
 - `/route auto|off|haiku|sonnet|opus|max`.
 - Your choice wins: `/model`, `/effort`, their pickers, an effort changed with the keyboard, or launching with `--model`
   or `--effort` turns routing off (a `CLAUDE_ROUTE` mode overrides the launch flags).
@@ -25,8 +25,10 @@ skills. This one only chooses the model and the effort.
 
 Classification is done by the TypeSafe API (model `jev-latest`). Each classified prompt, plus the end of the assistant's
 previous message, is sent to `api.typesafe.ai`. Masking is pattern matching: it catches common token formats, not every
-secret. Do not use it on text you may not send to a third party. Without `TYPESAFE_API_KEY` nothing is sent and your
-`/model` choice stays; `/route <level>` still works.
+secret. The password rule looks at your prompt only: if the assistant's reply repeats a password, the end of that reply
+goes out with your next prompt, and masking does not recognise an ordinary password. Do not use it on text you may not
+send to a third party. Without `TYPESAFE_API_KEY` nothing is sent and your `/model` choice stays, except for a prompt
+that mentions a password, which still goes to Opus in `auto`; `/route <level>` still works.
 
 ## Requirements
 

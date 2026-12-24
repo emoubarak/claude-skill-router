@@ -7,7 +7,7 @@ type Choice = { choice: string; confidence: number; probabilities: Record<string
 export type Answer = { level: Choice; followUp: Choice }
 
 export const ROUTES = SETTINGS.routes as Record<Level, { model: string; effort: Effort }>
-export const URL = SETTINGS.classifier.url
+export const URL = '@@URL@@'
 
 const REQUEST = SETTINGS.request
 const CRITERIA: Record<string, string> = REQUEST.level.criteria

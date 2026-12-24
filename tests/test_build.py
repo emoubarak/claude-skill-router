@@ -56,6 +56,31 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn('router-core.ts', result.stdout)
 
+    def variant_without_settings(self):
+        folder = Path(self.tmp.name) / 'other'
+        (folder / '.claude-plugin').mkdir(parents=True)
+        (folder / 'hooks').mkdir()
+        (folder / '.claude-plugin/plugin.json').write_text('{"name": "other-router"}', encoding='utf-8')
+        (folder / 'hooks/classify.ts').write_text('// @@LEVELS@@\n', encoding='utf-8')
+        (folder / 'hooks/register.ts').write_text('\n', encoding='utf-8')
+        return folder
+
+    def test_environment_defaults_do_not_reach_another_variant(self):
+        (self.instance / 'config.json').write_text('{}', encoding='utf-8')
+        live = Path(self.tmp.name) / 'live'
+        env = {'MODEL_ROUTER_INSTANCE': str(self.instance), 'MODEL_ROUTER_OUT': str(live)}
+        result = build('--variant', str(self.variant_without_settings()), '--out', str(self.out), env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.out / 'config.json').exists())
+        self.assertFalse(live.exists())
+
+    def test_config_without_settings_is_refused(self):
+        (self.instance / 'config.json').write_text('{}', encoding='utf-8')
+        result = build('--variant', str(self.variant_without_settings()), '--instance', str(self.instance),
+                       '--out', str(self.out))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.out.exists())
+
     def test_bad_key_name_is_refused(self):
         (self.instance / 'config.json').write_text('{"classifier": {"keyEnv": "x\'); bad("}}', encoding='utf-8')
         self.assertNotEqual(build('--instance', str(self.instance), '--out', str(self.out)).returncode, 0)
