@@ -1,0 +1,6 @@
+name = "skill-router"
+summary = "Suggest every skill that fits a prompt, by rules in your own words."
+command = "skill-router"
+skill = "skills-agent/skill-router"
+approvals = false
+engine = false

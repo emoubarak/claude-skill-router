@@ -1,0 +1,7 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {"hooks": [{"type": "command", "command": "skill-router hook --harness codex", "timeout": 5}]}
+    ]
+  }
+}

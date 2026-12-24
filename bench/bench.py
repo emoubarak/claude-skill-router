@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Replay a gold set against a Claude Code configuration and score which skills get loaded.
 
-    python3 bench.py <config-dir> gold.jsonl [--n 4] [--rep 2] [--model claude-opus-5-5] [--out results.jsonl]
+    python3 bench.py <config-dir> gold.jsonl [--n 4] [--rep 2] [--model ID] [--out results.jsonl]
 
 <config-dir> is a full copy of ~/.claude (rsync it, add .claude.json for auth), run through CLAUDE_CONFIG_DIR:
 your real config, usage counters and session history are never touched. Change one thing per copy (a hook, a
@@ -25,7 +25,7 @@ def run(item, cfg, model, timeout):
     env = dict(os.environ, SKILL_BENCH_LOG=log, CLAUDE_CONFIG_DIR=cfg)
     settings = json.dumps({"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [
         {"type": "command", "command": f"python3 -I '{HERE}/guard.py'"}]}]}})
-    cmd = ["claude", "-p", "--no-session-persistence", "--model", model, "--max-turns", "10",
+    cmd = ["claude", "-p", "--no-session-persistence", *(["--model", model] if model else []), "--max-turns", "10",
            "--settings", settings, "--output-format", "json", item["prompt"]]
     cwd = item.get("cwd") if os.path.isdir(item.get("cwd") or "") else os.path.expanduser("~")
     t0, err = time.time(), None
@@ -75,7 +75,7 @@ if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("config"); a.add_argument("gold")
     a.add_argument("--n", type=int, default=4); a.add_argument("--rep", type=int, default=1)
-    a.add_argument("--model", default="claude-opus-5-5"); a.add_argument("--timeout", type=int, default=150)
+    a.add_argument("--model", default=None, help="default: the one your claude uses"); a.add_argument("--timeout", type=int, default=150)
     a.add_argument("--out"); a.add_argument("--max-runs", type=int, default=120)
     x = a.parse_args()
     items = [json.loads(l) for l in open(x.gold)] * x.rep

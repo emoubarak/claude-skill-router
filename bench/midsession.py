@@ -52,7 +52,7 @@ def run(item, cfg, model, timeout):
     env = dict(os.environ, SKILL_BENCH_LOG=log, CLAUDE_CONFIG_DIR=cfg)
     settings = json.dumps({"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [
         {"type": "command", "command": f"python3 -I '{HERE}/guard.py'"}]}]}})
-    cmd = ["claude", "-p", "--resume", sid, "--fork-session", "--no-session-persistence", "--model", model,
+    cmd = ["claude", "-p", "--resume", sid, "--fork-session", "--no-session-persistence", *(["--model", model] if model else []),
            "--max-turns", "10", "--settings", settings, "--output-format", "json", item["prompt"]]
     t0, err = time.time(), None
     try:
@@ -81,7 +81,7 @@ def run(item, cfg, model, timeout):
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("config"); a.add_argument("gold")
-    a.add_argument("--n", type=int, default=3); a.add_argument("--model", default="claude-opus-5-5")
+    a.add_argument("--n", type=int, default=3); a.add_argument("--model", default=None, help="default: the one your claude uses")
     a.add_argument("--timeout", type=int, default=240); a.add_argument("--out")
     x = a.parse_args()
     items = [json.loads(l) for l in open(x.gold)]

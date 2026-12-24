@@ -76,6 +76,37 @@ text.
 **Privacy.** The hook logs, per prompt, the suggested skills and the first 160 characters of the prompt to
 `~/.local/share/skill-router/log.jsonl`, for `review.py`. Nothing leaves your machine. `SKILL_ROUTER_LOG=""` turns it off.
 
+## Use
+
+`skill-router` is also a command (`ln -s "$PWD/skill-router" ~/.local/bin/`, Python 3.9+):
+
+```sh
+printf 'audit the seo and open a ticket' | skill-router suggest
+skill-router doctor
+```
+
+### Other harnesses
+
+Same rules, their own skill folders and wording. Neither has been run in a live session yet, only against the hook
+contract in tests.
+
+| Harness | Connect | Skill folders |
+|---|---|---|
+| Codex CLI | merge [adapters/codex/hooks.json](adapters/codex/hooks.json) into `~/.codex/hooks.json`, then trust it with `/hooks` ([docs](https://learn.chatgpt.com/docs/hooks)) | `~/.agents/skills`, `~/.codex/skills`, `<repo>/.agents/skills` |
+| pi | copy [adapters/pi/skill-router.ts](adapters/pi/skill-router.ts) into `~/.pi/agent/extensions/` | `~/.pi/agent/skills`, `~/.agents/skills`, `<repo>/.pi/skills` |
+| any other | run `skill-router suggest` from whatever hook it has | `skill_dirs` in config.toml |
+
+opencode has no adapter: no prompt hook was found in the plugin types installed here.
+
+## Configuration
+
+`~/.config/skill-router/`, or `SKILL_ROUTER_HOME`: `rules.json`, and an optional `config.toml` (Python 3.11+) with `mode`,
+`rules`, `log`, `state`, `skill_dirs`. `SKILL_ROUTER_MODE`, `_RULES`, `_LOG` and `_STATE` win over it.
+
+## Works with
+
+Nothing required. The hook calls no model. The bench and the weekly review are for Claude Code and need `claude`.
+
 ## Write the rules from your history, not from your skills
 
 The useful words are the ones you type, not the ones in the descriptions. `bench/extract.py` pulls every prompt from
@@ -113,7 +144,7 @@ silently falls back to the skill's title. Quote it or use `>-`.
 
 - Owns the skill rules hook, its suggestion log, the bench and the weekly review.
 - Does not load skills itself (Claude decides), choose a model or block a prompt.
-- Works with Claude Code only. The hook needs no other tool.
+- Adapters for Claude Code, Codex and pi. The bench, `extract.py` and `review.py` read Claude Code only.
 - The bench needs `claude` on the PATH and spends your plan's usage. Without it, the hook and `bench/offline.py` still run.
 
 ## Data sources

@@ -1,6 +1,6 @@
 {
   "name": "skill-router",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Make Claude Code load every skill that fits a prompt: rules in your own words, a short reminder, a bench that measures it on your real prompts, and a weekly review that keeps the rules current.",
   "author": {"name": "El Mahdi Moubarak", "url": "https://github.com/emoubarak"},
   "homepage": "https://github.com/emoubarak/claude-skill-router",
