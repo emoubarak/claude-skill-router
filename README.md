@@ -87,16 +87,17 @@ skill-router doctor
 
 ### Other harnesses
 
-Same rules, their own skill folders and wording. Neither has been run in a live session yet, only against the hook
+Same rules, their own skill folders and wording. None has been run in a live session yet, only against the hook
 contract in tests.
 
 | Harness | Connect | Skill folders |
 |---|---|---|
 | Codex CLI | merge [adapters/codex/hooks.json](adapters/codex/hooks.json) into `~/.codex/hooks.json`, then trust it with `/hooks` ([docs](https://learn.chatgpt.com/docs/hooks)) | `~/.agents/skills`, `~/.codex/skills`, `<repo>/.agents/skills` |
 | pi | copy [adapters/pi/skill-router.ts](adapters/pi/skill-router.ts) into `~/.pi/agent/extensions/` | `~/.pi/agent/skills`, `~/.agents/skills`, `<repo>/.pi/skills` |
+| opencode 2 | copy [adapters/opencode/skill-router.js](adapters/opencode/skill-router.js) into `~/.config/opencode/plugins/` ([docs](https://opencode.ai/v2/docs/build/plugins)) | `~/.config/opencode/skills`, `~/.agents/skills`, `<repo>/.opencode/skills` |
 | any other | run `skill-router suggest` from whatever hook it has | `skill_dirs` in config.toml |
 
-opencode has no adapter: no prompt hook was found in the plugin types installed here.
+The opencode adapter takes the project folder from the process's working directory, the hooks giving none.
 
 ## Configuration
 
@@ -144,7 +145,7 @@ silently falls back to the skill's title. Quote it or use `>-`.
 
 - Owns the skill rules hook, its suggestion log, the bench and the weekly review.
 - Does not load skills itself (Claude decides), choose a model or block a prompt.
-- Adapters for Claude Code, Codex and pi. The bench, `extract.py` and `review.py` read Claude Code only.
+- Adapters for Claude Code, Codex, opencode and pi. The bench, `extract.py` and `review.py` read Claude Code only.
 - The bench needs `claude` on the PATH and spends your plan's usage. Without it, the hook and `bench/offline.py` still run.
 
 ## Data sources

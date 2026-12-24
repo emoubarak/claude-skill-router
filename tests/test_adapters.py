@@ -27,7 +27,7 @@ class Adapters(unittest.TestCase):
         return done.stdout
 
     def test_each_harness_looks_in_its_own_skill_folders(self):
-        for harness, expected in (("codex", "seo"), ("pi", "seo"), ("claude-code", "")):
+        for harness, expected in (("codex", "seo"), ("pi", "seo"), ("opencode", "seo"), ("claude-code", "")):
             self.assertEqual(self.router("suggest", "--harness", harness, stdin="audit the seo").strip(), expected)
 
     def test_codex_hook_wording(self):
