@@ -1,0 +1,6 @@
+{
+  "name": "model-router",
+  "version": "0.1.0",
+  "description": "Routes each prompt to Haiku, Sonnet or Opus with a matching effort, using an external classifier",
+  "types": "./types/index.d.ts"
+}

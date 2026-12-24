@@ -1,0 +1,66 @@
+{
+  "routes": {
+    "haiku": { "model": "haiku", "effort": "low" },
+    "sonnet": { "model": "sonnet", "effort": "medium" },
+    "opus": { "model": "opus", "effort": "medium" },
+    "max": { "model": "opus", "effort": "xhigh" }
+  },
+  "classifier": {
+    "url": "https://api.typesafe.ai/v1/systemone",
+    "model": "jev-latest",
+    "keyEnv": "TYPESAFE_API_KEY",
+    "timeoutMs": 2500,
+    "haikuSure": 0.85,
+    "promptChars": 4000,
+    "previousChars": 1200
+  },
+  "defaultMode": "auto",
+  "people": ["composer", "bridge", "slack-ping", "sdk"],
+  "envOnly": ["sdk"],
+  "sensitivePattern": "\\b(sudo|password|passwd|passphrase)\\b",
+  "request": {
+    "pageTitle": "Claude Code routing",
+    "goal": "Route the request to the right model and the right level of thinking.",
+    "rules": [
+      "The user's request is in page.text, after the end of the assistant's previous message.",
+      "For an approval or a follow-up, judge the work the message triggers: a \"go\" that starts the plan the assistant proposed is worth that plan's level.",
+      "Choose the lowest level that is enough to do the work correctly."
+    ],
+    "previousLabel": "End of the assistant's previous message:",
+    "requestLabel": "User's request:",
+    "level": {
+      "key": "level",
+      "criteria": {
+        "haiku": "Simple mechanical work, no thinking needed: answer a short factual question or one about the current state, read or show a file, a git command, rename, reformat, translate a short text.",
+        "sonnet": "Ordinary, well defined work: fix a local bug, a small feature, touch up a page, write an e-mail, a simple web search, explain something.",
+        "opus": "Demanding work: several files or steps, a bug with an unknown cause, in-depth research, analysis of real data, design, a decision with stakes (money, production release, legal, tax).",
+        "max": "Very hard and long work: a system's architecture, a large rewrite or migration, a bug that survived several attempts, a full audit."
+      }
+    },
+    "followUp": {
+      "key": "followup",
+      "fresh": { "key": "new", "criterion": "The message starts a new request, understandable without the preceding exchange." },
+      "continued": {
+        "key": "continued",
+        "criterion": "The message continues the exchange: approval (\"go\", \"yes\", \"push\"), feedback or detail on the work in progress, answer to a question from the assistant."
+      }
+    }
+  },
+  "text": {
+    "description": "Model routing: auto, off, or force haiku / sonnet / opus / max",
+    "argumentHint": "[auto|off|haiku|sonnet|opus|max]",
+    "noKey": "routing inactive: {keyEnv} is not set, /model decides",
+    "status": "route {forced}{level} · {effort}{answered}",
+    "forced": "(forced) ",
+    "answered": ", answered by {model}",
+    "current": "Mode {mode}, current level {route}.",
+    "noRoute": "none (the /model choice)",
+    "unknown": "Unknown: {wanted}. Choices: {modes}.",
+    "setOff": "Routing off: the model chosen with /model applies again.",
+    "set": "Routing: {mode}.",
+    "offAfterModel": "routing turned off by /model, /route auto to resume",
+    "offAfterEffort": "routing turned off by /effort, /route auto to resume",
+    "offAtLaunch": "routing off: model or effort chosen at launch, /route auto to resume",
+    "turn": "↳ {model} · effort {effort} (requested)"
+  }
+}
