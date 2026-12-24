@@ -59,7 +59,8 @@ def uninstall(purge):
 
 
 def checks():
-    out = [("ok" if sys.version_info >= (3, 11) else "failure", "python", "%d.%d" % sys.version_info[:2])]
+    major, minor = sys.version_info[:2]
+    out = [("ok" if (major, minor) >= (3, 11) else "failure", "python", f"{major}.{minor}")]
     try:
         cfg = load()
         ladder = levels(cfg)

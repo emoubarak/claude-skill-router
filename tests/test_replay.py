@@ -37,9 +37,9 @@ class ReplayTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp, 'replay.py')
             script.write_text(REPLAY.read_text(encoding='utf-8'), encoding='utf-8')  # noqa: E501
-            Path(tmp, 'prices.json').write_text(REPLAY.with_name('prices.json').read_text(encoding='utf-8'), encoding='utf-8')
+            Path(tmp, 'prices.json').write_text(REPLAY.with_name('prices.json').read_text(encoding='utf-8'), encoding='utf-8')  # noqa: E501
             Path(tmp, 's.jsonl').write_text(json.dumps(call(1, 'claude-opus-5-5', 0, 20000)), encoding='utf-8')  # noqa: E501
-            Path(tmp, 'replay.json').write_text(json.dumps({'transcripts': [str(Path(tmp, '*.jsonl'))]}), encoding='utf-8')
+            Path(tmp, 'replay.json').write_text(json.dumps({'transcripts': [str(Path(tmp, '*.jsonl'))]}), encoding='utf-8')  # noqa: E501
             env = {k: v for k, v in os.environ.items() if not k.startswith('MODEL_ROUTER_')}
             result = subprocess.run([sys.executable, str(script), '--since', '2026-01-01T00:00'],
                                     capture_output=True, text=True, env=env)
