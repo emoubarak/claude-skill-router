@@ -14,6 +14,9 @@ Fable, which the router never picks, is counted as billed and left as is in the 
 Prices are list prices noted on 2026-11-15: check https://platform.claude.com/docs/en/about-claude/pricing and override
 them with MODEL_ROUTER_PRICES, a JSON file such as {"sonnet": [2, 10, 0.1]} ($ per million: input, output, cache read).
 MODEL_ROUTER_TRANSCRIPTS replaces the transcript globs (several separated by the path separator).
+
+A replay.json next to this script sets the same two things for good: {"transcripts": ["glob", ...], "prices": {...}}.
+The environment variables win over it.
 """
 import argparse
 import collections
@@ -21,17 +24,24 @@ import glob
 import json
 import os
 from datetime import datetime, timezone
+from pathlib import Path
 
 ORDER = ['haiku', 'sonnet', 'opus', 'max']
-DEFAULT_SOURCES = '~/.claude/projects/*/*.jsonl'
+DEFAULT_SOURCES = ['~/.claude/projects/*/*.jsonl']
+LOCAL_CONFIG = Path(__file__).with_name('replay.json')
 
 # $/M: input, output, cache read. Fable is priced per model id; `haiku_long` applies above 100K prompt tokens.
 FABLE = {'claude-fable-5-2': (8, 40, 0.20), 'claude-fable-5-1': (10, 50, 0.25), 'claude-fable-5': (10, 50, 1)}
 PRICES = {'opus': (4, 20, 0.20), 'sonnet': (2, 10, 0.10), 'haiku': (0.10, 0.50, 0.01), 'haiku_long': (0.50, 2.50, 0.05)}
 
 
+def local_config():
+    return json.loads(LOCAL_CONFIG.read_text(encoding='utf-8')) if LOCAL_CONFIG.exists() else {}
+
+
 def sources():
-    return (os.environ.get('MODEL_ROUTER_TRANSCRIPTS') or DEFAULT_SOURCES).split(os.pathsep)
+    given = os.environ.get('MODEL_ROUTER_TRANSCRIPTS')
+    return given.split(os.pathsep) if given else local_config().get('transcripts') or DEFAULT_SOURCES
 
 
 def level(model, effort):
@@ -133,6 +143,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--since', required=True, help='UTC timestamp, e.g. 2026-10-09T08:00')
     since = parser.parse_args().since
+    PRICES.update({k: tuple(v) for k, v in local_config().get('prices', {}).items()})
     if os.environ.get('MODEL_ROUTER_PRICES'):
         with open(os.environ['MODEL_ROUTER_PRICES'], encoding='utf-8') as f:
             PRICES.update({k: tuple(v) for k, v in json.load(f).items()})

@@ -71,4 +71,8 @@ python3 tools/build.py --variant ~/my-variants/other --out /where/the/plugin/goe
 ## Cost report
 
 `replay/replay.py` (inside the built plugin) reads `~/.claude/projects`. `MODEL_ROUTER_TRANSCRIPTS` replaces that glob and
-`MODEL_ROUTER_PRICES` overrides the price table.
+`MODEL_ROUTER_PRICES` overrides the price table. To set them for good, put `replay/replay.json` in your folder:
+
+```json
+{ "transcripts": ["~/.claude/projects/*/*.jsonl", "~/other-machine/projects/*/*.jsonl"] }
+```

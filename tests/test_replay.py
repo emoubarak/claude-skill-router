@@ -32,6 +32,17 @@ class ReplayTest(unittest.TestCase):
         self.assertRegex(out, r'go back down at every request, replayed: .* 1 model switches')
         self.assertRegex(out, r'current rule, replayed: .* 0 model switches')
 
+    def test_replay_json_beside_the_script_sets_the_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp, 'replay.py')
+            script.write_text(REPLAY.read_text(encoding='utf-8'), encoding='utf-8')
+            Path(tmp, 's.jsonl').write_text(json.dumps(call(1, 'claude-opus-5-5', 0, 20000)), encoding='utf-8')
+            Path(tmp, 'replay.json').write_text(json.dumps({'transcripts': [str(Path(tmp, '*.jsonl'))]}), encoding='utf-8')
+            env = {k: v for k, v in os.environ.items() if not k.startswith('MODEL_ROUTER_')}
+            result = subprocess.run([sys.executable, str(script), '--since', '2026-01-01T00:00'],
+                                    capture_output=True, text=True, env=env)
+        self.assertIn('1 main-thread calls', result.stdout, result.stderr)
+
     def test_no_transcript(self):
         self.assertIn('no main-thread call', self.run_replay([]))
 
