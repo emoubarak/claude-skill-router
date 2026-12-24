@@ -9,7 +9,7 @@ import sys
 
 from . import catalog, core, engine, migrate
 from .classify import classify
-from .config import ConfigError, config_path, home, levels, load, load_secrets
+from .config import ConfigError, config_path, levels, load, load_secrets
 
 NAME = "model-router"
 TEMPLATE = """# model-router configuration. Levels go from the weakest to the strongest; names and models are yours.
@@ -80,7 +80,7 @@ def checks():
         out.append(("ok" if set_up else "failure", "classifier", kind if set_up else "no engine configured"))
     else:
         out.append(("failure", "classifier", f"unknown type '{kind}'"))
-    ids, problems = catalog.listed(cfg)
+    ids, problems = catalog.refresh(cfg)
     out += [("warning", "catalog", p) for p in problems]
     if not ids:
         out.append(("warning", "catalog", "no [catalog] source: unknown ids cannot be detected"))
@@ -116,14 +116,16 @@ def emit(data):
 
 
 def route(cfg, task, a):
-    verdict = classify(cfg, task, a.previous, a.current)
+    verdict = {"level": None, "confidence": None, "source": None, "sensitive": False, "note": None}
+    if not a.level:     # a level asked by name needs no classifier, and sends nothing
+        verdict = classify(cfg, task, a.previous, a.current)
     name = a.level or verdict["level"] or cfg.get("default_level")
     if not name:
         raise ConfigError(verdict["note"] or "no rule matched and no default_level is set")
     if core.index(cfg, name) is None:
         raise ConfigError(f"no level is named '{name}'")
     chosen = core.apply(cfg, name, a.floor, a.effort, forced=bool(a.level))
-    chosen["warnings"] += catalog.warnings(cfg)
+    chosen["warnings"] += catalog.warnings(cfg, catalog.known(cfg))
     return {**chosen, "confidence": verdict["confidence"], "source": verdict["source"],
             "sensitive": verdict["sensitive"], "note": verdict["note"]}
 
@@ -131,6 +133,9 @@ def route(cfg, task, a):
 def run(cfg, task, a):
     chosen = route(cfg, task, a)
     level = levels(cfg)[core.index(cfg, chosen["level"])]
+    if chosen["model"] != level["model"]:       # the floor kept your model: use the engine of its own level
+        held = core.model_rank(cfg, chosen["model"])
+        level = levels(cfg)[held] if held is not None else {}
     target = dict(level.get("engine") or cfg.get("engine") or {})
     fill = {"{model}": chosen["model"], "{effort}": chosen["effort"] or ""}
     if target.get("command"):
@@ -190,7 +195,6 @@ def main(argv=None):
     a = parser().parse_args(argv)
     if a.config:
         os.environ["MODEL_ROUTER_CONFIG"] = os.path.abspath(a.config)
-        os.environ.setdefault("MODEL_ROUTER_HOME", home())
     try:
         load_secrets()
         if a.command == "install":
@@ -220,11 +224,11 @@ def main(argv=None):
                 raise ConfigError(f"no level is named '{a.level}'")
             catalog.remember(a.model)
             out = core.apply(cfg, a.level, a.model, a.effort, a.forced)
-            out["warnings"] += catalog.warnings(cfg)
+            out["warnings"] += catalog.warnings(cfg, catalog.known(cfg))
             return emit(out)
         if a.command == "levels":
             return emit(levels(cfg))
-        ids, problems = catalog.listed(cfg)
+        ids, problems = catalog.refresh(cfg)
         found = problems + catalog.warnings(cfg, ids)
         print("\n".join(found) if found else "nothing to report" if ids else "nothing to report (no [catalog] source)")
         return 0

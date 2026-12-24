@@ -2,10 +2,14 @@
 import json
 import os
 import subprocess
+import sys
+import time
 import urllib.request
 
 from . import models
 from .config import levels, state_dir
+
+STALE = 24 * 3600
 
 
 def listed(cfg, timeout=10):
@@ -34,6 +38,59 @@ def listed(cfg, timeout=10):
         except (OSError, ValueError, KeyError, TypeError) as error:
             problems.append(f"catalog url: {type(error).__name__}")
     return ids, problems
+
+
+def _cache():
+    return os.path.join(state_dir(), "catalog.json")
+
+
+def _stored():
+    try:
+        with open(_cache(), encoding="utf-8") as f:
+            data = json.load(f)
+        return float(data["time"]), [str(i) for i in data["ids"]], data.get("source")
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0.0, [], None
+
+
+def _store(cfg, ids):
+    try:
+        os.makedirs(state_dir(), mode=0o700, exist_ok=True)
+        with open(_cache(), "w", encoding="utf-8") as f:
+            json.dump({"time": time.time(), "ids": ids, "source": cfg.get("catalog")}, f)
+    except OSError:
+        pass
+
+
+def refresh(cfg):
+    """(ids, problems), read from the sources now and kept for routing."""
+    ids, problems = listed(cfg)
+    if cfg.get("catalog"):
+        _store(cfg, ids or _stored()[1])
+    return ids, problems
+
+
+def known(cfg):
+    """The ids routing checks against, without waiting: a file is read, anything slower comes from the last reading,
+    renewed in the background when it is a day old."""
+    source = cfg.get("catalog", {})
+    if not source:
+        return []
+    if set(source) == {"file"}:
+        return listed(cfg)[0]
+    when, ids, of = _stored()
+    if of != source:
+        ids, when = [], 0.0
+    if time.time() - when > STALE:
+        _store(cfg, ids)        # marks the attempt, so that a dead endpoint is not asked at every turn
+        package = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        env = {**os.environ, "PYTHONPATH": package}
+        try:
+            subprocess.Popen([sys.executable, "-m", "model_router.cli", "models"], env=env, start_new_session=True,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            pass
+    return ids
 
 
 def seen():

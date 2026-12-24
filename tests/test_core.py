@@ -158,6 +158,42 @@ class Command(unittest.TestCase):
         self.assertEqual(done.returncode, 2)
         self.assertIn("no [[levels]]", done.stderr)
 
+    def test_the_catalog_is_checked_while_routing(self):
+        home = Path(self.tmp.name)
+        (home / "ids.txt").write_text("acme-mid-5-5\n")
+        config = home / "config.toml"
+        config.write_text(f"{config.read_text()}[catalog]\nfile = '{home / 'ids.txt'}'\n")
+        out = json.loads(self.router("apply", "--level", "deep", "--model", "acme-mid-5-5").stdout)
+        self.assertIn("acme-big-5-5 is unknown: it is not in the model catalog", out["warnings"])
+
+    def test_a_slow_catalog_is_read_from_the_last_reading(self):
+        config = Path(self.tmp.name) / "config.toml"
+        config.write_text(config.read_text() + "[catalog]\ncommand = ['echo', 'acme-mid-5-9']\n")
+        self.router("models")
+        out = json.loads(self.router("route", stdin="do it").stdout)
+        self.assertIn("acme-mid-5-5 is superseded by acme-mid-5-9", out["warnings"])
+
+    def test_run_uses_the_engine_of_the_model_it_keeps(self):
+        config = Path(self.tmp.name) / "config.toml"
+        text = config.read_text()
+        for name in ("standard", "deep"):
+            text = text.replace(f"name = '{name}'\n", f"name = '{name}'\nengine = {{type = 'command', "
+                                f"command = ['echo', '{name} {{model}}']}}\n")
+        config.write_text(text)
+        done = self.router("run", "--floor", "acme-big-5-5", stdin="do it")
+        self.assertEqual(done.stdout.strip(), "deep acme-big-5-5", done.stderr)
+        done = self.router("run", "--floor", "somebody-else-1", stdin="do it")
+        self.assertEqual(done.stdout.strip(), "ran somebody-else-1", done.stderr)
+
+    def test_an_explicit_config_file_shares_the_state_of_the_plain_command(self):
+        home = Path(self.tmp.name)
+        env = {k: v for k, v in self.env.items() if not k.startswith("MODEL_ROUTER_")}
+        env.update(XDG_CONFIG_HOME=str(home / "xdg"), XDG_STATE_HOME=str(home / "state"))
+        for args in (["--config", str(home / "config.toml"), "apply", "--level", "standard", "--model", "acme-mid-6"],):
+            done = subprocess.run([str(ROOT / "model-router"), *args], capture_output=True, text=True, env=env)
+            self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads((home / "state/model-router/seen.json").read_text()), ["acme-mid-6"])
+
     def test_a_newer_session_model_marks_the_configured_one_superseded(self):
         out = json.loads(self.router("apply", "--level", "standard", "--model", "acme-mid-5-6").stdout)
         self.assertEqual(out["model"], "acme-mid-5-6")
