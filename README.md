@@ -109,6 +109,23 @@ skill"). Run it weekly; with `--gold` it also re-scores the rules so an edit tha
 Also found on the way: a `description:` spanning several lines with a `: ` inside is not valid YAML, and Claude Code
 silently falls back to the skill's title. Quote it or use `>-`.
 
+## Scope
+
+- Owns the skill rules hook, its suggestion log, the bench and the weekly review.
+- Does not load skills itself (Claude decides), choose a model or block a prompt.
+- Works with Claude Code only. The hook needs no other tool.
+- The bench needs `claude` on the PATH and spends your plan's usage. Without it, the hook and `bench/offline.py` still run.
+
+## Data sources
+
+Links checked 2026-12-24.
+
+- Each prompt and its directory: the official [UserPromptSubmit hook](https://code.claude.com/docs/en/hooks) input, processed locally.
+- Rules: your `rules.json` and each repo's `.claude/skill-router.json`.
+- Installed skills: local `skills/` folders.
+- History (`extract.py`, `review.py`): local transcripts under `~/.claude/projects`.
+- Bench: [`claude -p`](https://code.claude.com/docs/en/headless), which sends the replayed prompts to the model.
+
 ## Tests
 
 ```bash
