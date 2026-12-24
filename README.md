@@ -16,7 +16,7 @@ skills. This one only chooses the model and the effort.
 - An unsure verdict moves up one level.
 - `/route auto|off|haiku|sonnet|opus|max`.
 - Your choice wins: `/model`, `/effort`, their pickers, an effort changed with the keyboard, or launching with `--model`
-  or `--effort` turns routing off.
+  or `--effort` turns routing off (a `CLAUDE_ROUTE` mode overrides the launch flags).
 - A prompt that mentions a password goes to Opus without being sent anywhere; other prompts are sent with token-shaped
   strings masked.
 - A report of what routing cost on your own transcripts (`replay/replay.py`).
