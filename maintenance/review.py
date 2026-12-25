@@ -8,21 +8,13 @@ Three lists, each one a rule fix:
   suggested, never loaded    the pattern is too wide: tighten it;
   loaded, never suggested    words missing from your rules (the prompt is quoted);
 plus your own complaints about skills ("use the skill", "you skipped the skill") and, with --gold, the offline score
-so a rule edit that hurts shows up. Writes ~/.local/share/prompt-router/review-<date>.md and prints its path.
+so a rule edit that hurts shows up. Writes ~/.local/share/skill-router/review-<date>.md and prints its path.
 Schedule it (cron, systemd timer, launchd) or run it before you edit the rules."""
-import argparse
-import collections
-import datetime
-import glob
-import json
-import os
-import re
-import subprocess
-import sys
+import argparse, collections, datetime, glob, json, os, re, subprocess, sys
 
 HOME = os.path.expanduser("~")
-LOG = f"{HOME}/.local/share/prompt-router/log.jsonl"
-OUT = f"{HOME}/.local/share/prompt-router"
+LOG = f"{HOME}/.local/share/skill-router/log.jsonl"
+OUT = f"{HOME}/.local/share/skill-router"
 COMPLAINT = re.compile(r"(use|load|forgot|skipped|why didn'?t you)[^.\n]{0,50}\bskills?\b|\bskills?\b[^.\n]{0,40}"
                        r"(not used|forgot|skipped|wrong)", re.I)
 
@@ -94,7 +86,7 @@ def main():
         if datetime.datetime.fromtimestamp(os.path.getmtime(p)).strftime("%Y-%m-%dT%H:%M:%S") >= since:
             complaints += [t[:200] for t, _ in prompts(p) if COMPLAINT.search(t) and len(t) < 600]
     day = datetime.date.today().isoformat()
-    L = [f"# prompt-router review, {day}", "", f"{len(entries)} prompts with a suggestion since {since}.", ""]
+    L = [f"# skill-router review, {day}", "", f"{len(entries)} prompts with a suggestion since {since}.", ""]
     if x.gold:
         r = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "..", "bench", "offline.py"), x.gold],
                            capture_output=True, text=True)

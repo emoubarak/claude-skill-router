@@ -1,5 +1,6 @@
 """Rules in your own words mapped to skills, plus a short reminder. A harness adapter gives the skill folders and the
-wording; nothing here calls a model.
+wording; nothing here calls a model
+unless the optional filter is set.
 
 Settings come from the environment, else config.toml (needs Python 3.11), else the defaults.
 """
@@ -9,34 +10,40 @@ import random
 import re
 import time
 
-from .. import config as shared
 from . import filter as decision
 
 MAX = 5
 PASTED = re.compile(r"<pasted_content[^>]*>.*?</pasted_content[^>]*>|```.*?```", re.S)
 
 
-KEYS = {"mode", "rules", "log", "state", "skill_dirs", "filter"}
 IGNORED = ("<", "This session is being continued", "Caveat:")
 
 
 def home():
-    return shared.home()
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return os.path.expanduser(os.environ.get("SKILL_ROUTER_HOME") or os.path.join(base, "skill-router"))
 
 
 def config_path():
-    return shared.config_path()
+    return os.environ.get("SKILL_ROUTER_CONFIG") or os.path.join(home(), "config.toml")
 
 
 def read_settings():
-    """The [skills] table of config.toml; ValueError when it cannot be read."""
+    """config.toml as a dict; ValueError when it cannot be read."""
+    if not os.path.exists(config_path()):
+        return {}
     try:
-        data = shared.load().get("skills", {})
-    except shared.ConfigError as error:
-        raise ValueError(str(error)) from error
-    unknown = set(data) - KEYS
+        import tomllib
+    except ImportError as error:
+        raise ValueError("config.toml needs Python 3.11; use SKILL_ROUTER_* variables") from error
+    try:
+        with open(config_path(), "rb") as f:
+            data = tomllib.load(f)
+    except (OSError, tomllib.TOMLDecodeError) as error:
+        raise ValueError(f"cannot read {config_path()}: {error}") from error
+    unknown = set(data) - {"mode", "rules", "log", "state", "skill_dirs", "filter"}
     if unknown:
-        raise ValueError(f"unknown keys in [skills] of {config_path()}: {', '.join(sorted(unknown))}")
+        raise ValueError(f"unknown keys in {config_path()}: {', '.join(sorted(unknown))}")
     return data
 
 
@@ -44,16 +51,16 @@ def settings():
     try:
         file = read_settings()
     except ValueError:
-        file = {}           # a hook never fails; `prompt-router doctor` reports it
+        file = {}           # a hook never fails; `skill-router doctor` reports it
     defaults = {"mode": "both", "rules": os.path.join(home(), "rules.json"), "skill_dirs": [], "filter": None,
-                "state": "~/.cache/prompt-router/seen", "log": "~/.local/share/prompt-router/skills.jsonl"}
+                "state": "~/.cache/skill-router/seen", "log": "~/.local/share/skill-router/log.jsonl"}
     out = {**defaults, **file}
-    for key in ("mode", "rules", "state", "log"):
-        variable = f"PROMPT_ROUTER_SKILLS_{key.upper()}"
+    for key, variable in (("mode", "SKILL_ROUTER_MODE"), ("rules", "SKILL_ROUTER_RULES"),
+                          ("state", "SKILL_ROUTER_STATE"), ("log", "SKILL_ROUTER_LOG")):
         if variable in os.environ:
             out[key] = os.environ[variable]
-    given = os.environ.get("PROMPT_ROUTER_SKILLS_FILTER")
-    if given is not None:       # "off", or the [skills.filter] table as JSON
+    given = os.environ.get("SKILL_ROUTER_FILTER")
+    if given is not None:       # "off", or the [filter] table as JSON
         try:
             out["filter"] = None if given in ("", "off") else json.loads(given)
         except ValueError:
@@ -83,11 +90,11 @@ def parents(cwd):
 
 
 def config(cwd, adapter):
-    """Merge your rules file and every <parent>/<folder>/prompt-router.json of the adapter, outermost first."""
+    """Merge your rules file and every <parent>/<folder>/skill-router.json of the adapter, outermost first."""
     mine = settings()["rules"]
     files = [mine]
     for d in reversed(list(parents(cwd))):
-        files += [os.path.join(d, folder, "prompt-router.json") for folder in adapter.repo_folders]
+        files += [os.path.join(d, folder, "skill-router.json") for folder in adapter.repo_folders]
     merged = {"rules": [], "replaces": [], "always_available": [], "message": None}
     for f in files:
         c = _load(f)

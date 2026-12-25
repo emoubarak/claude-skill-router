@@ -1,12 +1,5 @@
 line-length = 120
-target-version = "py311"
+target-version = "py39"
 
 [lint]
-select = ["E", "F", "W", "I", "B", "UP"]
-
-[lint.per-file-ignores]
-# the measuring scripts and their tests are written compactly: only real errors there
-"bench/*" = ["E", "W", "I", "B", "UP"]
-"maintenance/*" = ["E", "W", "I", "B", "UP"]
-"tests/test_router.py" = ["E", "W", "I", "B", "UP"]
-"tests/test_adapters.py" = ["E", "W", "I", "B", "UP"]
+select = ["F"]

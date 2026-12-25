@@ -1,9 +1,6 @@
-"""The optional decision model over the rule suggestions, and the two halves living in one command."""
-import json
+"""The optional decision model over the rule suggestions."""
 import os
-import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -11,7 +8,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from prompt_router.skills import filter as decision  # noqa: E402
+from skill_router import filter as decision  # noqa: E402
 
 FOUND = [("seo", "SEO"), ("video", "clips")]
 TABLE = {"provider": "custom", "base_url": "http://x/v1", "model": "judge"}
@@ -40,16 +37,6 @@ class Filter(unittest.TestCase):
         with mock.patch.dict(os.environ, {}, clear=True):
             self.assertEqual(decision.apply("audit", "/w", FOUND, {}, describe), (FOUND, {}))
             self.assertIn("TYPESAFE_API_KEY", decision.problem({}))
-
-
-class OneCommand(unittest.TestCase):
-    def test_skills_alone_is_a_healthy_install(self):
-        with tempfile.TemporaryDirectory() as home:
-            env = {"PATH": os.environ["PATH"], "HOME": home}
-            out = subprocess.run([sys.executable, str(ROOT / "prompt-router"), "doctor", "--json"],
-                                 capture_output=True, text=True, env=env, timeout=30)
-        self.assertEqual(out.returncode, 0, out.stdout)
-        self.assertIn({"status": "ok", "name": "models", "detail": "off: no [[levels]]"}, json.loads(out.stdout))
 
 
 if __name__ == "__main__":

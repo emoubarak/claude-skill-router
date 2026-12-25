@@ -1,27 +1,19 @@
-# prompt-router
+# skill-router
 
-On every prompt, two questions: **which of my skills does it need, and which model should do it?** Answered by rules in
-your own words, by a decision model you pick, or both. Each half works alone.
+For people with many agent skills installed: on each prompt it names the skills that apply, so the agent loads all of
+them. A Claude Code plugin, adapters for Codex, opencode and pi, and a bench that measures the effect on your own
+sessions.
 
-[![tests](https://github.com/emoubarak/prompt-router/actions/workflows/tests.yml/badge.svg)](https://github.com/emoubarak/prompt-router/actions/workflows/tests.yml)
-
-| | Rules | Decision model (optional) | Where it acts by itself |
-|---|---|---|---|
-| Skills | a regex per skill | drops the suggestions that do not fit | Claude Code, Codex, opencode, pi |
-| Model | a regex per level | decides what no rule settles | Claude Code |
-
-Everywhere else, call `prompt-router suggest` or `prompt-router route`.
-
-## Skills: load every one that applies
+[![tests](https://github.com/emoubarak/skill-router/actions/workflows/tests.yml/badge.svg)](https://github.com/emoubarak/skill-router/actions/workflows/tests.yml)
 
 With a handful of skills, Claude picks the right one. With a hundred, it does not: on my own prompts, replayed
 against my real setup, Claude loaded only **57%** of the skills a request needed, and every needed skill in only
 **half** of the requests. Descriptions alone are not enough. "Check the Search Console alerts for the agency site"
 loaded the browser skill and skipped the SEO skill, whose description contains that exact phrase.
 
-prompt-router is a `UserPromptSubmit` hook plus the bench that measures it:
+skill-router is a `UserPromptSubmit` hook plus the bench that measures it:
 
-| Held-out prompts (77 needing skills, 40 needing none, 2 passes) | Without | With prompt-router |
+| Held-out prompts (77 needing skills, 40 needing none, 2 passes) | Without | With skill-router |
 |---|---|---|
 | Needed skills loaded (recall) | 57% | **84%** |
 | Requests where every needed skill loaded | 52% | **82%** |
@@ -52,31 +44,17 @@ Each half alone gave the same gain on the dev set (66% to 84% recall), together 
 line said "before any other action" instead of "each one that really applies". Fixing four descriptions took it to
 96% on that dev set, which was used for tuning; compare with the held-out numbers above.
 
-It costs about 150 tokens per prompt (median, measured) and about 20 ms. No model call unless you add the filter, no server, no dependency.
+It costs about 150 tokens per prompt (median, measured) and about 20 ms. No server and no dependency, and no model call unless you add the filter below.
 
 ## Install
 
-Linux or macOS, Python 3.11 or later, no dependencies.
-
-```sh
-git clone https://github.com/emoubarak/prompt-router
-ln -s "$PWD/prompt-router/prompt-router" ~/.local/bin/prompt-router
-prompt-router install
-prompt-router doctor
+```
+/plugin marketplace add emoubarak/skill-router
+/plugin install skill-router@skill-router
 ```
 
-As a Claude Code plugin, for skills:
-
-```
-/plugin marketplace add emoubarak/prompt-router
-/plugin install prompt-router@prompt-router
-```
-
-Configuration lives in `~/.config/prompt-router/` (`PROMPT_ROUTER_HOME` moves it): `rules.json` for skills,
-`config.toml` for everything else (start from [examples/](examples/)), keys in `secrets.env` (mode 600).
-
-Skill rules go in `~/.config/prompt-router/rules.json` (start from
-[examples/rules.example.json](examples/rules.example.json)); a repo can add its own in `.claude/prompt-router.json`.
+Then write your rules in `~/.config/skill-router/rules.json` (start from
+[examples/rules.example.json](examples/rules.example.json)); a repo can add its own in `.claude/skill-router.json`.
 
 ```json
 {
@@ -89,24 +67,50 @@ Skill rules go in `~/.config/prompt-router/rules.json` (start from
 }
 ```
 
-Modes (`PROMPT_ROUTER_SKILLS_MODE`): `both` (default), `rules`, `reminder`, `off`.
+Modes (`SKILL_ROUTER_MODE`): `both` (default), `rules`, `reminder`, `off`.
 
 Skills from plugins or built into Claude Code have no folder to check: list them in `always_available`, or their
 rules never fire. Project skills are suggested only inside their repo (the hook looks for
-`<parent>/.claude/skills/<name>`). A repo's `.claude/prompt-router.json` can add rules but cannot change the injected
+`<parent>/.claude/skills/<name>`). A repo's `.claude/skill-router.json` can add rules but cannot change the injected
 text.
 
-### A decision model over the rules
+**Privacy.** The hook logs, per prompt, the suggested skills and the first 160 characters of the prompt to
+`~/.local/share/skill-router/log.jsonl`, for `review.py`. `SKILL_ROUTER_LOG=""` turns it off. Without the filter, nothing
+leaves your machine.
+
+## Filter with a decision model (optional)
+
+In `~/.config/skill-router/config.toml`:
 
 ```toml
-[skills.filter]
+[filter]
 provider = "jev"      # or openrouter, openai, ollama, custom, command
 threshold = 0.10
 ```
 
-The rules propose, the model removes what does not fit, within 1 second. On failure every suggestion stays. On my
-prompts with Jev: precision 0.645 to 0.726, recall 0.727 to 0.707. The request and the descriptions of the suggested
-skills are sent to that provider; a prompt that mentions a password is not.
+The rules propose, the model removes what does not fit, within 1 second. On failure every suggestion stays. On the same
+author's prompts with Jev: precision 0.645 to 0.726, recall 0.727 to 0.707, median 0.42 s. The request, its folder and
+the descriptions of the suggested skills go to that provider, with token-shaped strings masked. A prompt that mentions
+a password is never sent.
+
+| Provider | Settings | Key |
+|---|---|---|
+| `jev` (default) | none | `TYPESAFE_API_KEY` |
+| `openrouter`, `openai` | `model` | `OPENROUTER_API_KEY`, `OPENAI_API_KEY` |
+| `ollama` | `model` | none |
+| `custom` | `base_url`, `model`, `key_env` | any OpenAI-compatible endpoint |
+| `command` | `command = ["..."]` | any agent CLI, prompt on stdin |
+
+To pick the model a task goes to, see [model-router](https://github.com/emoubarak/model-router).
+
+## Use
+
+`skill-router` is also a command (`ln -s "$PWD/skill-router" ~/.local/bin/`, Python 3.9+):
+
+```sh
+printf 'audit the seo and open a ticket' | skill-router suggest
+skill-router doctor
+```
 
 ### Other harnesses
 
@@ -116,76 +120,21 @@ contract in tests.
 | Harness | Connect | Skill folders |
 |---|---|---|
 | Codex CLI | merge [adapters/codex/hooks.json](adapters/codex/hooks.json) into `~/.codex/hooks.json`, then trust it with `/hooks` ([docs](https://learn.chatgpt.com/docs/hooks)) | `~/.agents/skills`, `~/.codex/skills`, `<repo>/.agents/skills` |
-| pi | copy [adapters/pi/prompt-router.ts](adapters/pi/prompt-router.ts) into `~/.pi/agent/extensions/` | `~/.pi/agent/skills`, `~/.agents/skills`, `<repo>/.pi/skills` |
-| opencode 2 | copy [adapters/opencode/prompt-router.js](adapters/opencode/prompt-router.js) into `~/.config/opencode/plugins/` ([docs](https://opencode.ai/v2/docs/build/plugins)) | `~/.config/opencode/skills`, `~/.agents/skills`, `<repo>/.opencode/skills` |
-| any other | run `prompt-router suggest` from whatever hook it has | `skill_dirs` in config.toml |
+| pi | copy [adapters/pi/skill-router.ts](adapters/pi/skill-router.ts) into `~/.pi/agent/extensions/` | `~/.pi/agent/skills`, `~/.agents/skills`, `<repo>/.pi/skills` |
+| opencode 2 | copy [adapters/opencode/skill-router.js](adapters/opencode/skill-router.js) into `~/.config/opencode/plugins/` ([docs](https://opencode.ai/v2/docs/build/plugins)) | `~/.config/opencode/skills`, `~/.agents/skills`, `<repo>/.opencode/skills` |
+| any other | run `skill-router suggest` from whatever hook it has | `skill_dirs` in config.toml |
 
 The opencode adapter takes the project folder from the process's working directory, the hooks giving none.
 
-## Use
-
-### The right model for each task
-
-```sh
-printf 'rename foo to bar' | prompt-router route          # level, model, effort and warnings, as JSON
-printf 'why does this deadlock?' | prompt-router run      # the same, then sent to that level's engine
-prompt-router route --floor your-main-model "fix a typo"  # never below the model you picked
-prompt-router models                                      # unknown or superseded model ids
-```
-
-Name your levels and rules in `config.toml`. Put a private task on stdin, not on the command line. `prompt-router --help` lists every verb.
-
-### Automatic model routing in Claude Code
-
-A plugin that routes each prompt you type. It calls the command above, so both read the same rules.
-
-```sh
-python3 tools/build.py
-claude --plugin-dir dist/prompt-router-models
-```
-
-To load it in every session, build into your skills folder with `--out ~/.claude/skills/prompt-router-models`. Needs Claude
-Code with plugin hooks modules (tested with 2.1.357). See [docs/instance.md](docs/instance.md).
-
-- `/route auto|off|<level>`.
-- Your choice wins: `/model`, `/effort`, their pickers, an effort changed with the keyboard, or `--model` and `--effort`
-  at launch turn routing off.
-- **Never below the model you picked.** Routing only replaces your session's model with a strictly higher one, never
-  lowers your effort, and leaves a model it cannot place alone. To save money, start sessions on the lowest model you
-  accept and let it move up. `/route <level>` is a choice of yours and can go lower.
-- Inside a conversation the model only moves up, because a switch writes the history to the prompt cache again.
-
 ## Configuration
 
-### Model levels and classifier
+`~/.config/skill-router/`, or `SKILL_ROUTER_HOME`: `rules.json`, and an optional `config.toml` (Python 3.11+) with `mode`,
+`rules`, `log`, `state`, `skill_dirs` and `[filter]`. `SKILL_ROUTER_MODE`, `_RULES`, `_LOG`, `_STATE` and `_FILTER`
+(`off`, or the table as JSON) win over it.
 
-| Table | What it sets |
-|---|---|
-| `[[levels]]` | weakest first: `name`, `model`, `effort`, `criteria`, `also` (ids that count as this level), `min_confidence`, `explicit_only`, `engine` |
-| `[engine]` | what `run` calls: `type = "command"` (any CLI agent, `{model}` and `{effort}` filled in) or `"openai"` (any compatible endpoint: `base_url`, `api_key_env`) |
-| `[classifier]` | `type = "rules"` (default) or `"model"` (below). `"engine"` and `"systemone"` ask a model without trying the rules first |
-| `[[rules]]`, `default_level` | for `rules`: `pattern` and `level` |
-| `[safety]` | `sensitive_pattern`, `sensitive_level`, `keep_effort` |
-| `[catalog]`, `[superseded]` | where existing ids are listed (`url`, `command`, `file`), and replacements you declare |
+## Works with
 
-### Decide with a model
-
-With `type = "model"`, a matching rule still decides, for free. Anything else is put to a decision model:
-
-| `provider` | Needs | Key read from |
-|---|---|---|
-| `jev` (default) | nothing else | `TYPESAFE_API_KEY` |
-| `openrouter`, `openai` | `model` | `OPENROUTER_API_KEY`, `OPENAI_API_KEY` |
-| `ollama` | `model` | none |
-| `custom` | `base_url`, `model` | `key_env`, if set |
-| `command` | `command`, and `model` if it holds `{model}` | your agent's own |
-
-It gets 5 seconds (`timeout_ms`). If it fails, the level stays as it is and `note` says why.
-
-A configured id is reported as superseded when the catalog, a session or `[superseded]` shows a higher version of it, and
-as unknown when a catalog is configured and does not list it. Without a catalog, unknown ids cannot be detected.
-
-A 0.1 `config.json` is converted with `prompt-router migrate config.json`; `tools/build.py --instance` does it by itself.
+Nothing required. The hook calls a model only if you set `[filter]`. The bench and the weekly review are for Claude Code and need `claude`.
 
 ## Write the rules from your history, not from your skills
 
@@ -222,46 +171,36 @@ silently falls back to the skill's title. Quote it or use `>-`.
 
 ## Scope
 
-- Owns the choice of skills and of level, model and effort, their suggestion log, the bench and, in Claude Code, `/route` and a cost report.
-- Does not load skills, run the task or block a prompt: the agent and your engine do.
-- The bench, `extract.py`, `review.py` and automatic model routing are for Claude Code only.
-
-## Works with
-
-Nothing required. Any CLI agent or OpenAI-compatible endpoint you name.
-
-## Privacy
-
-With rules only, nothing leaves your machine. With a decision model, the prompt (and, for routing, the end of the
-previous reply) goes to the provider you named, with token-shaped strings masked; a prompt matching the sensitive
-pattern is never sent. Masking is pattern matching. The skill hook logs the suggestions and the first 160 characters
-of each prompt to `~/.local/share/prompt-router/skills.jsonl`; `PROMPT_ROUTER_SKILLS_LOG=""` turns it off.
+- Owns the skill rules hook, its suggestion log, the bench and the weekly review.
+- Does not load skills itself (Claude decides), choose a model or block a prompt.
+- Adapters for Claude Code, Codex, opencode and pi. The bench, `extract.py` and `review.py` read Claude Code only.
+- The bench needs `claude` on the PATH and spends your plan's usage. Without it, the hook and `bench/offline.py` still run.
 
 ## Data sources
 
-- Each prompt and its directory: the harness hook or stdin; for Claude Code the official [UserPromptSubmit hook](https://code.claude.com/docs/en/hooks).
-- Rules, installed skills: local files.
-- Decisions: local rules, or the provider of your `[classifier]` or `[skills.filter]`.
-- Model ids: your `[catalog]`, and models seen in sessions. Cost report: local transcripts and `replay/prices.json`.
-- History (`bench/extract.py`, `maintenance/review.py`): local transcripts. The bench calls [`claude -p`](https://code.claude.com/docs/en/headless).
+Links checked 2026-12-24.
+
+- Each prompt and its directory: the official [UserPromptSubmit hook](https://code.claude.com/docs/en/hooks) input, processed locally.
+- Filter, if set: the provider of `[filter]`, for Jev its [systemone API](https://api.typesafe.ai/v1/systemone).
+- Rules: your `rules.json` and each repo's `.claude/skill-router.json`.
+- Installed skills: local `skills/` folders.
+- History (`extract.py`, `review.py`): local transcripts under `~/.claude/projects`.
+- Bench: [`claude -p`](https://code.claude.com/docs/en/headless), which sends the replayed prompts to the model.
 
 ## Tests
 
-```sh
+```bash
 python3 -m unittest discover -s tests
-python3 tools/build.py && claude plugin test dist/prompt-router-models
 ```
 
-Both run offline.
+The tests run the hook as a subprocess with a temporary rules file and `HOME`. CI runs them on every push. The bench
+is not part of CI: it spends your Claude plan's usage.
 
 ## Limits
 
-- The hook suggests at most 5 skills per prompt, each once per session. Claude decides whether to load them.
-- The skill figures come from one user, prompts in French, one model. See [bench/README.md](bench/README.md).
-- The model adapter's launch-flag check reads `/proc/self/cmdline`: Linux only.
-- Model versions are read from ids; a vendor that renames a line needs `[superseded]`.
-
-This repository merges the former `claude-skill-router` and `model-router`.
+- Rules are regular expressions: a phrasing no rule covers gets only the generic reminder.
+- The hook suggests at most 5 skills per prompt and each skill once per session. Claude decides whether to load them.
+- The figures come from one user, prompts written in French, and one model. See [bench/README.md](bench/README.md).
 
 ## License
 

@@ -6,12 +6,7 @@
 A prompt is a message you typed (not a tool result, a skill body or a compaction summary). "Loaded" means a Skill
 tool call, or a Read of some skills/<name>/SKILL.md, before your next message. That is what Claude did, not what it
 should have done: label the gold set yourself (see README)."""
-import argparse
-import glob
-import json
-import os
-import re
-import time
+import argparse, glob, json, os, re, time
 
 a = argparse.ArgumentParser()
 a.add_argument("out")

@@ -7,16 +7,8 @@ mid.jsonl lines: the gold fields of bench.py plus "file" (the original transcrip
 prompt's line in it). The transcript is cut just before that line, copied into <config-dir>/projects with a new
 session id, and resumed with `claude -p --resume <id> --fork-session`, so Claude sees everything that came before.
 Only tool calls made after the prompt are logged (by guard.py). Large histories cost tokens: keep them under a few MB."""
-import argparse
-import json
-import os
-import re
-import subprocess
-import tempfile
-import time
-import uuid
+import argparse, json, os, re, subprocess, tempfile, time, uuid
 from concurrent.futures import ThreadPoolExecutor
-
 from bench import HERE, LIMIT, STOP, score
 
 

@@ -3,9 +3,7 @@
 
 The replayed prompt runs for real (same model, same skills, same hooks), but nothing can be written, pushed,
 posted or opened: Claude only gets to choose skills and read files. Log path: SKILL_BENCH_LOG."""
-import json
-import os
-import sys
+import json, os, sys
 
 e = json.load(sys.stdin)
 tool, inp = e.get("tool_name"), e.get("tool_input") or {}

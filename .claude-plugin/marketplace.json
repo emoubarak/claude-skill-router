@@ -1,8 +1,8 @@
 {
-  "name": "prompt-router",
+  "name": "skill-router",
   "owner": {"name": "El Mahdi Moubarak", "url": "https://github.com/emoubarak"},
   "plugins": [
-    {"name": "prompt-router", "source": "./", "description": "Make Claude Code load every skill that fits a prompt, measured on your own sessions."}
+    {"name": "skill-router", "source": "./", "description": "Make Claude Code load every skill that fits a prompt, measured on your own sessions."}
   ],
-  "description": "prompt-router: make Claude Code load every skill a prompt needs, and measure it."
+  "description": "skill-router: make Claude Code load every skill a prompt needs, and measure it."
 }

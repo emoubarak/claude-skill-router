@@ -1,38 +1,79 @@
 """Optional: a decision model drops the rule suggestions that do not fit. Any failure keeps them all."""
 import json
 import os
+import re
 import urllib.request
 
-from .. import engine
-from ..models import classify
+from . import engine
 
 THRESHOLD = 0.10
 TIMEOUT_MS = 1000       # the hook of a harness is on the way of every prompt
-SENSITIVE = classify.DEFAULT_SENSITIVE
+SENSITIVE = r"\b(sudo|password|passwd|passphrase)\b"   # a matching prompt is never sent
+SECRETS = [
+    r"\b(sk|pk|rk)[-_][A-Za-z0-9_-]{16,}",
+    r"\b(ghp|gho|ghs|github_pat|glpat|xox[abp])_[A-Za-z0-9_]{16,}",
+    r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}",
+    r"\b(?=[A-Za-z0-9+_-]*\d)(?=[A-Za-z0-9+_-]*[A-Za-z])[A-Za-z0-9+_-]{32,}={0,2}",
+]
+PROVIDERS = {
+    "jev": {"url": "https://api.typesafe.ai/v1/systemone",
+            "model": "jev-latest", "key_env": "TYPESAFE_API_KEY"},
+    "openrouter": {"base_url": "https://openrouter.ai/api/v1", "key_env": "OPENROUTER_API_KEY"},
+    "openai": {"base_url": "https://api.openai.com/v1", "key_env": "OPENAI_API_KEY"},
+    "ollama": {"base_url": "http://127.0.0.1:11434/v1"},
+    "custom": {},           # any OpenAI-compatible endpoint: base_url, and key_env if it wants one
+    "command": {},          # any command line agent: command
+}
+
+
+class Inactive(Exception):
+    """The filter cannot run; the message says why."""
 
 
 def settings_of(table):
-    return classify.chosen_model({"timeout_ms": TIMEOUT_MS, **table})
+    """(provider name, its settings completed by the provider's defaults)."""
+    name = table.get("provider", "jev")
+    if name not in PROVIDERS:
+        raise Inactive(f"unknown provider '{name}': one of {', '.join(PROVIDERS)}")
+    out = {"timeout_ms": TIMEOUT_MS, **PROVIDERS[name], **table}
+    out["key_env"] = table.get("key_env") or table.get("api_key_env") or PROVIDERS[name].get("key_env")
+    if name == "command":
+        if not out.get("command"):
+            raise Inactive('provider "command" needs command')
+    elif name != "jev" and not (out.get("model") and out.get("base_url")):
+        raise Inactive(f'provider "{name}" needs model' + (" and base_url" if name == "custom" else ""))
+    return name, out
+
+
+def is_sensitive(table, prompt):
+    pattern = table.get("sensitive_pattern", SENSITIVE)
+    return bool(pattern) and bool(re.search(pattern, prompt, re.I))
+
+
+def redact(text):
+    for pattern in SECRETS:
+        text = re.sub(pattern, "[secret]", text, flags=re.ASCII)
+    return text
 
 
 def problem(table):
     """Why the filter cannot run, or None."""
     try:
         _, s = settings_of(table)
-    except classify.Inactive as error:
+    except Inactive as error:
         return str(error)
     return f"{s['key_env']} is not set" if s["key_env"] and not os.environ.get(s["key_env"]) else None
 
 
 def apply(prompt, cwd, found, table, describe):
     """(suggestions kept, scores). `found` is [(skill, why)], `describe` gives a skill's description."""
-    if classify.is_sensitive({"safety": table}, prompt):    # never sent
+    if is_sensitive(table, prompt):    # never sent
         return found, {}
     described = {name: text for name, text in ((n, describe(n)) for n, _ in found) if text}
     if not described or problem(table):
         return found, {}
     provider, s = settings_of(table)
-    text = classify.redact(prompt[:table.get("prompt_chars", 3000)])
+    text = redact(prompt[:table.get("prompt_chars", 3000)])
     folder = (cwd or "").replace(os.path.expanduser("~"), "~")
     try:
         ask = _jev if provider == "jev" else _generic
