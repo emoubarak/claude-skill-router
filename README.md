@@ -1,10 +1,32 @@
 # skill-router
 
-For people with many agent skills installed: on each prompt it names the skills that apply, so the agent loads all of
-them. A Claude Code plugin, adapters for Codex, opencode and pi, and a bench that measures the effect on your own
-sessions.
+<p align="center"><img src="docs/banner.svg" alt="skill-router: your agent has the skill, make it load it" width="100%"></p>
 
 [![tests](https://github.com/emoubarak/skill-router/actions/workflows/tests.yml/badge.svg)](https://github.com/emoubarak/skill-router/actions/workflows/tests.yml)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![No dependency](https://img.shields.io/badge/dependencies-none-brightgreen)
+
+**With many skills installed, your agent forgets half of them.** skill-router reads each prompt and tells the agent which
+ones to load, by rules written in your own words. On held-out prompts, needed skills loaded went from **57% to 84%**.
+
+<p align="center"><img src="docs/results.svg" alt="Needed skills loaded: 57% without, 84% with" width="90%"></p>
+
+## Install
+
+In Claude Code:
+
+```
+/plugin marketplace add emoubarak/skill-router
+/plugin install skill-router@skill-router
+```
+
+Then copy [examples/rules.example.json](examples/rules.example.json) to `~/.config/skill-router/rules.json` and change
+the words to yours. On the next prompt, the agent gets:
+
+<p align="center"><img src="docs/suggest.svg" alt="The lines skill-router adds to the agent context" width="90%"></p>
+
+Codex, opencode and pi: see [Other harnesses](#other-harnesses).
+
+## Why
 
 With a handful of skills, Claude picks the right one. With a hundred, it does not: on my own prompts, replayed
 against my real setup, Claude loaded only **57%** of the skills a request needed, and every needed skill in only
@@ -46,14 +68,9 @@ line said "before any other action" instead of "each one that really applies". F
 
 It costs about 150 tokens per prompt (median, measured) and about 20 ms. No server and no dependency, and no model call unless you add the filter below.
 
-## Install
+## Rules
 
-```
-/plugin marketplace add emoubarak/skill-router
-/plugin install skill-router@skill-router
-```
-
-Then write your rules in `~/.config/skill-router/rules.json` (start from
+Write your rules in `~/.config/skill-router/rules.json` (start from
 [examples/rules.example.json](examples/rules.example.json)); a repo can add its own in `.claude/skill-router.json`.
 
 ```json
