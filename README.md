@@ -1,6 +1,6 @@
 # skill-router
 
-<p align="center"><img src="docs/banner.svg" alt="skill-router: your agent has the skill, make it load it" width="100%"></p>
+<p align="center"><img src="docs/banner.svg" alt="skill-router: your agent has the skill, make it load it" width="640"></p>
 
 [![tests](https://github.com/emoubarak/skill-router/actions/workflows/tests.yml/badge.svg)](https://github.com/emoubarak/skill-router/actions/workflows/tests.yml)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![No dependency](https://img.shields.io/badge/dependencies-none-brightgreen)
@@ -9,7 +9,9 @@
 load, by rules written in your own words. It runs in Claude Code, with adapters for [Codex, opencode and
 pi](#other-harnesses). On held-out prompts in Claude Code, needed skills loaded went from **57% to 84%**.
 
-<p align="center"><img src="docs/results.svg" alt="Needed skills loaded: 57% without, 84% with" width="90%"></p>
+<p align="center"><img src="docs/results.svg" alt="Needed skills loaded: 57% without, 84% with" width="480"></p>
+
+Held-out prompts, rules and reminder only, one user, Claude Opus 5.5. Method: [bench/README.md](bench/README.md).
 
 ## Install
 
@@ -23,7 +25,13 @@ In Claude Code:
 Then copy [examples/rules.example.json](examples/rules.example.json) to `~/.config/skill-router/rules.json` and change
 the words to yours. On the next prompt, the agent gets:
 
-<p align="center"><img src="docs/suggest.svg" alt="The lines skill-router adds to the agent context" width="90%"></p>
+```text
+$ echo '{"prompt":"check the search console alerts and open a ticket"}' | skill-router hook
+# added to the agent's context:
+[skills] Skills that fit this message: seo (SEO, Search Console), create-issue (GitHub ticket).
+Before any other action, load them with the Skill tool (several calls in the same reply);
+skip one only if it is clearly off topic. Also load any other skill from your list that applies.
+```
 
 Codex, opencode and pi: see [Other harnesses](#other-harnesses).
 
