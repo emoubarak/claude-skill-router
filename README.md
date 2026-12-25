@@ -1,7 +1,7 @@
 # model-router
 
-Send a task to the right model by rules you write, for people who do not want to run every "rename this" on the same
-model as "redesign this". Levels, model ids, engines and the classifier are all yours: nothing is built in.
+Send a task to the right model, by rules you write or a decision model you pick, for people who do not want to run every "rename this" on the same
+model as "redesign this". Levels, model ids, engines and the classifier are yours, and it works with any agent or harness.
 
 [![tests](https://github.com/emoubarak/model-router/actions/workflows/tests.yml/badge.svg)](https://github.com/emoubarak/model-router/actions/workflows/tests.yml)
 
@@ -60,10 +60,24 @@ in `secrets.env` beside it (mode 600) or in the environment.
 |---|---|
 | `[[levels]]` | weakest first: `name`, `model`, `effort`, `criteria`, `also` (ids that count as this level), `min_confidence`, `explicit_only`, `engine` |
 | `[engine]` | what `run` calls: `type = "command"` (any CLI agent, `{model}` and `{effort}` filled in) or `"openai"` (any compatible endpoint: `base_url`, `api_key_env`) |
-| `[classifier]` | `type = "rules"` (default), `"engine"` (a local model or an API) or `"systemone"` (a choice API: `url`, `model`, `key_env`) |
+| `[classifier]` | `type = "rules"` (default) or `"model"` (below). `"engine"` and `"systemone"` ask a model without trying the rules first |
 | `[[rules]]`, `default_level` | for `rules`: `pattern` and `level` |
 | `[safety]` | `sensitive_pattern`, `sensitive_level`, `keep_effort` |
 | `[catalog]`, `[superseded]` | where existing ids are listed (`url`, `command`, `file`), and replacements you declare |
+
+### Decide with a model
+
+With `type = "model"`, a matching rule still decides, for free. Anything else is put to a decision model:
+
+| `provider` | Needs | Key read from |
+|---|---|---|
+| `jev` (default) | nothing else | `TYPESAFE_API_KEY` |
+| `openrouter`, `openai` | `model` | `OPENROUTER_API_KEY`, `OPENAI_API_KEY` |
+| `ollama` | `model` | none |
+| `custom` | `base_url`, `model` | `key_env`, if set |
+| `command` | `command`, and `model` if it holds `{model}` | your agent's own |
+
+It gets 5 seconds (`timeout_ms`). If it fails, the level stays as it is and `note` says why.
 
 A configured id is reported as superseded when the catalog, a session or `[superseded]` shows a higher version of it, and
 as unknown when a catalog is configured and does not list it. Without a catalog, unknown ids cannot be detected.
@@ -81,7 +95,7 @@ A 0.1 `config.json` is converted with `model-router migrate config.json`; `tools
 | Data | Source | How | Why not an official API |
 |---|---|---|---|
 | Task and end of the previous reply | the caller | stdin, or the Claude Code hook | |
-| Verdict | your classifier: local rules, your engine, or your `systemone` endpoint | local, or HTTPS | |
+| Verdict | local rules, or the decision model of the provider you picked | local, or HTTPS | |
 | Model ids | your `[catalog]`, and models seen in sessions (`~/.local/state/model-router`) | file, command or `/models` | |
 | Cost report | local transcripts under `~/.claude/projects`, prices in `replay/prices.json` | file reads | |
 

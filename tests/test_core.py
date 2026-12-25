@@ -74,6 +74,42 @@ class Floor(unittest.TestCase):
         self.assertEqual(self.apply("light", "acme-big-5-5", "high", forced=True), ("acme-small-5-5", "low"))
 
 
+class DecisionModel(unittest.TestCase):
+    CFG = {**CFG, "rules": [{"level": "light", "pattern": "^rename"}], "default_level": "standard",
+           "classifier": {"type": "model", "provider": "custom", "base_url": "http://x/v1", "model": "judge"}}
+
+    def test_a_rule_settles_without_any_call(self):
+        with mock.patch.object(classify.engine, "ask", side_effect=AssertionError("sent")):
+            out = classify.classify(self.CFG, "rename foo")
+        self.assertEqual((out["level"], out["source"]), ("light", "rules"))
+
+    def test_what_no_rule_settles_goes_to_the_model_not_to_the_default(self):
+        with mock.patch.object(classify.engine, "ask", return_value="deep 0.9") as ask:
+            out = classify.classify(self.CFG, "why does it deadlock?")
+        self.assertEqual((out["level"], out["source"]), ("deep", "model"))
+        self.assertEqual(ask.call_args.args[0]["base_url"], "http://x/v1")
+
+    def test_jev_is_the_provider_when_none_is_named(self):
+        cfg = {**CFG, "classifier": {"type": "model"}}
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(classify.classify(cfg, "hello")["note"], "TYPESAFE_API_KEY is not set")
+        name, settings = classify.chosen_model(cfg["classifier"])
+        self.assertEqual((name, settings["model"]), ("jev", "jev-latest"))
+
+    def test_a_command_gets_the_classifier_model(self):
+        cfg = {**CFG, "classifier": {"type": "model", "provider": "command", "model": "judge",
+                                     "command": ["agent", "-m", "{model}"]}}
+        with mock.patch.object(classify.engine, "ask", return_value="deep") as ask:
+            classify.classify(cfg, "hello")
+        self.assertEqual(ask.call_args.args[0]["command"], ["agent", "-m", "judge"])
+
+    def test_an_unreachable_service_is_said_and_changes_nothing(self):
+        cfg = {**CFG, "classifier": {"type": "systemone", "url": "http://127.0.0.1:1/x", "model": "m"}}
+        out = classify.classify(cfg, "hello", current="deep")
+        self.assertEqual(out["level"], "deep")
+        self.assertIn("classifier failed", out["note"])
+
+
 class Safeguards(unittest.TestCase):
     def test_secrets_are_masked(self):
         text = classify.redact(f"{FAKE_KEY} {FAKE_GIT} {FAKE_JWT}")

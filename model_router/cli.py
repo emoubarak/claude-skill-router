@@ -1,4 +1,4 @@
-"""model-router: send a task to the right model by rules you write. Levels, models and the classifier are yours.
+"""model-router: send a task to the right model, by rules you write or a decision model you pick.
 
 Config: ~/.config/model-router/config.toml, MODEL_ROUTER_HOME moves the folder, MODEL_ROUTER_CONFIG names the file.
 """
@@ -8,7 +8,7 @@ import os
 import sys
 
 from . import catalog, core, engine, migrate
-from .classify import classify
+from .classify import Inactive, chosen_model, classify
 from .config import ConfigError, config_path, levels, load, load_secrets
 
 NAME = "model-router"
@@ -29,6 +29,12 @@ TEMPLATE = """# model-router configuration. Levels go from the weakest to the st
 # [[rules]]
 # level = "light"
 # pattern = "rename|typo|git status"
+#
+# Rules only (default), or a decision model for what no rule settles:
+# [classifier]
+# type = "model"
+# provider = "jev"            # or openrouter, openai, ollama, custom, command
+# model = "a-small-model"     # not needed for jev
 #
 # [engine]
 # type = "command"
@@ -71,6 +77,15 @@ def checks():
     if kind == "rules":
         ready = bool(cfg.get("rules") or cfg.get("default_level"))
         out.append(("ok" if ready else "failure", "classifier", "rules" if ready else "no [[rules]] nor default_level"))
+    elif kind == "model":
+        try:
+            name, settings = chosen_model(cfg["classifier"])
+        except Inactive as error:
+            out.append(("failure", "classifier", str(error)))
+        else:
+            missing = settings["key_env"] and not os.environ.get(settings["key_env"])
+            out.append(("warning", "classifier", f"{settings['key_env']} is not set") if missing else
+                       ("ok", "classifier", f"model, {name} {settings.get('model', '')}".rstrip()))
     elif kind == "systemone":
         variable = cfg["classifier"].get("key_env")
         missing = variable and not os.environ.get(variable)
