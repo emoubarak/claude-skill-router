@@ -5,8 +5,9 @@
 [![tests](https://github.com/emoubarak/skill-router/actions/workflows/tests.yml/badge.svg)](https://github.com/emoubarak/skill-router/actions/workflows/tests.yml)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![No dependency](https://img.shields.io/badge/dependencies-none-brightgreen)
 
-**With many skills installed, your agent forgets half of them.** skill-router reads each prompt and tells the agent which
-ones to load, by rules written in your own words. On held-out prompts, needed skills loaded went from **57% to 84%**.
+**Your agent has the skill. skill-router makes it load it.** It reads each prompt and tells the agent which skills to
+load, by rules written in your own words. It runs in Claude Code, with adapters for [Codex, opencode and
+pi](#other-harnesses). On held-out prompts in Claude Code, needed skills loaded went from **57% to 84%**.
 
 <p align="center"><img src="docs/results.svg" alt="Needed skills loaded: 57% without, 84% with" width="90%"></p>
 
@@ -28,7 +29,7 @@ Codex, opencode and pi: see [Other harnesses](#other-harnesses).
 
 ## Why
 
-With a handful of skills, Claude picks the right one. With a hundred, it does not: on my own prompts, replayed
+With a handful of skills, an agent picks the right one. With a hundred, it does not. Measured in Claude Code: on my own prompts, replayed
 against my real setup, Claude loaded only **57%** of the skills a request needed, and every needed skill in only
 **half** of the requests. Descriptions alone are not enough. "Check the Search Console alerts for the agency site"
 loaded the browser skill and skipped the SEO skill, whose description contains that exact phrase.
@@ -53,13 +54,13 @@ a second pass. Details and caveats: [bench/README.md](bench/README.md).
 
 ## How it works
 
-On each prompt the hook adds one or two lines to Claude's context:
+On each prompt the hook adds one or two lines to the agent's context:
 
 1. **Rules in your words.** A regex per skill, written from how *you* ask for things ("the notifs of the search
    console", "make it a skill", "post it on X"), filtered by the current directory for project skills, each skill
-   named once per session. Claude still decides: the line says "load these before acting, skip one only if it is
+   named once per session. The agent still decides: the line says "load these before acting, skip one only if it is
    clearly off topic".
-2. **A reminder** that a request often needs several skills (content + video + ticket), so Claude does not stop at
+2. **A reminder** that a request often needs several skills (content + video + ticket), so the agent does not stop at
    the first match.
 
 Each half alone gave the same gain on the dev set (66% to 84% recall), together 89%, and 93% once the injected
@@ -86,7 +87,7 @@ Write your rules in `~/.config/skill-router/rules.json` (start from
 
 Modes (`SKILL_ROUTER_MODE`): `both` (default), `rules`, `reminder`, `off`.
 
-Skills from plugins or built into Claude Code have no folder to check: list them in `always_available`, or their
+Skills from plugins or built into the agent have no folder to check: list them in `always_available`, or their
 rules never fire. Project skills are suggested only inside their repo (the hook looks for
 `<parent>/.claude/skills/<name>`). A repo's `.claude/skill-router.json` can add rules but cannot change the injected
 text.
