@@ -122,7 +122,9 @@ contract in tests.
 
 The opencode adapter takes the project folder from the process's working directory, the hooks giving none.
 
-## Model: the right one for each task
+## Use
+
+### The right model for each task
 
 ```sh
 printf 'rename foo to bar' | prompt-router route          # level, model, effort and warnings, as JSON
@@ -153,7 +155,9 @@ Code with plugin hooks modules (tested with 2.1.357). See [docs/instance.md](doc
   accept and let it move up. `/route <level>` is a choice of yours and can go lower.
 - Inside a conversation the model only moves up, because a switch writes the history to the prompt cache again.
 
-### Model configuration
+## Configuration
+
+### Model levels and classifier
 
 | Table | What it sets |
 |---|---|
@@ -215,6 +219,16 @@ skill"). Run it weekly; with `--gold` it also re-scores the rules so an edit tha
 
 Also found on the way: a `description:` spanning several lines with a `: ` inside is not valid YAML, and Claude Code
 silently falls back to the skill's title. Quote it or use `>-`.
+
+## Scope
+
+- Owns the choice of skills and of level, model and effort, their suggestion log, the bench and, in Claude Code, `/route` and a cost report.
+- Does not load skills, run the task or block a prompt: the agent and your engine do.
+- The bench, `extract.py`, `review.py` and automatic model routing are for Claude Code only.
+
+## Works with
+
+Nothing required. Any CLI agent or OpenAI-compatible endpoint you name.
 
 ## Privacy
 
