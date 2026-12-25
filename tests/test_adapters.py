@@ -15,13 +15,13 @@ class Adapters(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.home = self.tmp.name
         os.makedirs(os.path.join(self.home, ".agents", "skills", "seo"))
-        os.makedirs(os.path.join(self.home, ".config", "skill-router"))
-        with open(os.path.join(self.home, ".config", "skill-router", "rules.json"), "w") as f:
+        os.makedirs(os.path.join(self.home, ".config", "prompt-router"))
+        with open(os.path.join(self.home, ".config", "prompt-router", "rules.json"), "w") as f:
             json.dump({"rules": [{"skill": "seo", "pattern": "\\bseo\\b"}]}, f)
         self.env = {"PATH": os.environ["PATH"], "HOME": self.home}
 
     def router(self, *args, stdin="", **env):
-        done = subprocess.run([sys.executable, os.path.join(ROOT, "skill-router"), *args], input=stdin,
+        done = subprocess.run([sys.executable, os.path.join(ROOT, "prompt-router"), *args], input=stdin,
                               capture_output=True, text=True, env={**self.env, **env}, cwd=self.home, timeout=30)
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout
@@ -44,10 +44,10 @@ class Adapters(unittest.TestCase):
         folder = os.path.join(self.home, "instance")
         os.makedirs(folder)
         with open(os.path.join(folder, "config.toml"), "w") as f:
-            f.write('mode = "off"\n')
+            f.write('[skills]\nmode = "off"\n')
         event = json.dumps({"prompt": "audit the seo of the site"})
-        self.assertEqual(self.router("hook", stdin=event, SKILL_ROUTER_HOME=folder), "")
-        self.assertNotEqual(self.router("hook", stdin=event, SKILL_ROUTER_HOME=folder, SKILL_ROUTER_MODE="both"), "")
+        self.assertEqual(self.router("hook", stdin=event, PROMPT_ROUTER_HOME=folder), "")
+        self.assertNotEqual(self.router("hook", stdin=event, PROMPT_ROUTER_HOME=folder, PROMPT_ROUTER_SKILLS_MODE="both"), "")
 
 
 if __name__ == "__main__":

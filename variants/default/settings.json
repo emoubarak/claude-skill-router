@@ -1,0 +1,33 @@
+{
+  "command": [],
+  "config": "",
+  "timeoutMs": 8000,
+  "defaultMode": "auto",
+  "people": [
+    "composer",
+    "bridge",
+    "slack-ping",
+    "sdk"
+  ],
+  "envOnly": [
+    "sdk"
+  ],
+  "text": {
+    "description": "Model routing: auto, off, or force one of your levels",
+    "argumentHint": "[auto|off|<level>]",
+    "noKey": "routing inactive: {why}, /model decides",
+    "status": "route {forced}{level} \u00b7 {effort}{answered}",
+    "forced": "(forced) ",
+    "answered": ", answered by {model}",
+    "current": "Mode {mode}, current level {route}.",
+    "noRoute": "none (the /model choice)",
+    "unknown": "Unknown: {wanted}. Choices: {modes}.",
+    "setOff": "Routing off: the model chosen with /model applies again.",
+    "set": "Routing: {mode}.",
+    "offAfterModel": "routing turned off by /model, /route auto to resume",
+    "offAfterEffort": "routing turned off by /effort, /route auto to resume",
+    "offAtLaunch": "routing off: model or effort chosen at launch, /route auto to resume",
+    "turn": "\u21b3 {model} \u00b7 effort {effort} (requested)",
+    "inactive": "routing inactive: {why}"
+  }
+}

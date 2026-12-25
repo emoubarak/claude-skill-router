@@ -8,35 +8,34 @@ import os
 import re
 import time
 
+from .. import config as shared
+from . import filter as decision
+
 MAX = 5
 PASTED = re.compile(r"<pasted_content[^>]*>.*?</pasted_content[^>]*>|```.*?```", re.S)
 
 
+KEYS = {"mode", "rules", "log", "state", "skill_dirs", "filter"}
+IGNORED = ("<", "This session is being continued", "Caveat:")
+
+
 def home():
-    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    return os.path.expanduser(os.environ.get("SKILL_ROUTER_HOME") or os.path.join(base, "skill-router"))
+    return shared.home()
 
 
 def config_path():
-    return os.environ.get("SKILL_ROUTER_CONFIG") or os.path.join(home(), "config.toml")
+    return shared.config_path()
 
 
 def read_settings():
-    """config.toml as a dict; ValueError when it cannot be read."""
-    if not os.path.exists(config_path()):
-        return {}
+    """The [skills] table of config.toml; ValueError when it cannot be read."""
     try:
-        import tomllib
-    except ImportError as error:
-        raise ValueError("config.toml needs Python 3.11; use SKILL_ROUTER_* variables") from error
-    try:
-        with open(config_path(), "rb") as f:
-            data = tomllib.load(f)
-    except (OSError, tomllib.TOMLDecodeError) as error:
-        raise ValueError(f"cannot read {config_path()}: {error}") from error
-    unknown = set(data) - {"mode", "rules", "log", "state", "skill_dirs"}
+        data = shared.load().get("skills", {})
+    except shared.ConfigError as error:
+        raise ValueError(str(error)) from error
+    unknown = set(data) - KEYS
     if unknown:
-        raise ValueError(f"unknown keys in {config_path()}: {', '.join(sorted(unknown))}")
+        raise ValueError(f"unknown keys in [skills] of {config_path()}: {', '.join(sorted(unknown))}")
     return data
 
 
@@ -44,12 +43,12 @@ def settings():
     try:
         file = read_settings()
     except ValueError:
-        file = {}           # a hook never fails; `skill-router doctor` reports it
-    defaults = {"mode": "both", "rules": os.path.join(home(), "rules.json"), "skill_dirs": [],
-                "state": "~/.cache/skill-router/seen", "log": "~/.local/share/skill-router/log.jsonl"}
+        file = {}           # a hook never fails; `prompt-router doctor` reports it
+    defaults = {"mode": "both", "rules": os.path.join(home(), "rules.json"), "skill_dirs": [], "filter": None,
+                "state": "~/.cache/prompt-router/seen", "log": "~/.local/share/prompt-router/skills.jsonl"}
     out = {**defaults, **file}
-    for key, variable in (("mode", "SKILL_ROUTER_MODE"), ("rules", "SKILL_ROUTER_RULES"),
-                          ("state", "SKILL_ROUTER_STATE"), ("log", "SKILL_ROUTER_LOG")):
+    for key in ("mode", "rules", "state", "log"):
+        variable = f"PROMPT_ROUTER_SKILLS_{key.upper()}"
         if variable in os.environ:
             out[key] = os.environ[variable]
     for key in ("rules", "state", "log"):
@@ -77,11 +76,11 @@ def parents(cwd):
 
 
 def config(cwd, adapter):
-    """Merge your rules file and every <parent>/<folder>/skill-router.json of the adapter, outermost first."""
+    """Merge your rules file and every <parent>/<folder>/prompt-router.json of the adapter, outermost first."""
     mine = settings()["rules"]
     files = [mine]
     for d in reversed(list(parents(cwd))):
-        files += [os.path.join(d, folder, "skill-router.json") for folder in adapter.repo_folders]
+        files += [os.path.join(d, folder, "prompt-router.json") for folder in adapter.repo_folders]
     merged = {"rules": [], "replaces": [], "always_available": [], "message": None}
     for f in files:
         c = _load(f)
@@ -101,6 +100,24 @@ def available(skill, cwd, always, adapter):
         return True
     return any(os.path.isdir(os.path.join(d, folder, "skills", skill))
                for d in parents(cwd) for folder in adapter.repo_folders)
+
+
+def description(skill, cwd, adapter):
+    """The description of the skill's SKILL.md on one line; "" when there is none."""
+    folders = [*adapter.skill_dirs(), *map(os.path.expanduser, settings()["skill_dirs"])]
+    folders += [os.path.join(d, f, "skills") for d in parents(cwd) for f in adapter.repo_folders]
+    for folder in folders:
+        try:
+            with open(os.path.join(folder, skill, "SKILL.md"), errors="ignore") as f:
+                text = f.read(6000)
+        except OSError:
+            continue
+        front = re.match(r"---\n(.*?)\n---", text, re.S)
+        found = front and re.search(r"^description:\s*(.*?)(?=^\w[\w-]*:|\Z)", front.group(1), re.S | re.M)
+        if found:
+            value = re.sub(r"^[>|][+-]?\s*", "", found.group(1).strip())
+            return re.sub(r"\s+", " ", value.strip("\"' ")).strip()
+    return ""
 
 
 def candidates(prompt, cwd, adapter, cfg=None):
@@ -139,12 +156,16 @@ def suggest(prompt, cwd, sid, adapter):
     except OSError:
         seen = set()
     new = [(n, w) for n, w in cand if n not in seen][:MAX]
+    scores = {}
+    if new and s["filter"]:
+        new, scores = decision.apply(prompt, cwd, new, s["filter"], lambda name: description(name, cwd, adapter))
     try:
         if s["log"]:
             os.makedirs(os.path.dirname(s["log"]), exist_ok=True)
             with open(s["log"], "a") as f:
                 f.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "sid": sid, "cwd": cwd,
-                                    "suggested": [n for n, _ in new], "already": [n for n, _ in cand if n in seen],
+                                    "suggested": [n for n, _ in new], "scores": scores,
+                                    "already": [n for n, _ in cand if n in seen],
                                     "start": prompt[:160]}, ensure_ascii=False) + "\n")
         if new:
             os.makedirs(s["state"], exist_ok=True)
@@ -158,7 +179,7 @@ def suggest(prompt, cwd, sid, adapter):
 def context(prompt, cwd, sid, adapter):
     """The lines to add to the agent's context, or ""."""
     mode = settings()["mode"]
-    if mode == "off" or len(prompt) < 12 or prompt.startswith(("<", "This session is being continued")):
+    if mode == "off" or len(prompt) < 12 or prompt.startswith(IGNORED):
         return ""
     parts = []
     if mode in ("rules", "both"):

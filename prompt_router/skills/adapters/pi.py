@@ -1,4 +1,4 @@
-"""pi: the extension in adapters/pi calls `skill-router hook --harness pi` before each run."""
+"""pi: the extension in adapters/pi calls `prompt-router hook --harness pi` before each run."""
 import os
 
 from .codex import message, reminder  # noqa: F401  (pi also loads a skill by reading its SKILL.md)

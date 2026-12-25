@@ -1,0 +1,6 @@
+{
+  "name": "prompt-router-models",
+  "version": "0.2.0",
+  "description": "Claude Code adapter of prompt-router, model routing: routes each prompt by your rules, never below the model you picked",
+  "types": "./types/index.d.ts"
+}

@@ -1,6 +1,6 @@
-name = "skill-router"
-summary = "Suggest every skill that fits a prompt, by rules in your own words."
-command = "skill-router"
-skill = "skills-agent/skill-router"
+name = "prompt-router"
+summary = "Pick the skills and the model each prompt needs, by rules or a decision model."
+command = "prompt-router"
+skill = "skills-agent/prompt-router"
 approvals = false
-engine = false
+engine = true

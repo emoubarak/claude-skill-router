@@ -1,4 +1,4 @@
-"""opencode 2: the plugin in adapters/opencode calls `skill-router hook --harness opencode` for each prompt."""
+"""opencode 2: the plugin in adapters/opencode calls `prompt-router hook --harness opencode` for each prompt."""
 import os
 
 from .codex import message, reminder  # noqa: F401  (a skill is loaded by reading its SKILL.md)

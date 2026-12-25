@@ -5,13 +5,16 @@
 
 Use it after every rule edit: recall should not drop. The bench (bench.py) is the real test, since Claude still
 decides whether to follow a suggestion."""
-import argparse, importlib.util, json, os
+import argparse
+import importlib.util
+import json
+import os
 
 a = argparse.ArgumentParser()
 a.add_argument("gold"); a.add_argument("--rules"); a.add_argument("-v", action="store_true")
 x = a.parse_args()
 if x.rules:
-    os.environ["SKILL_ROUTER_RULES"] = os.path.abspath(x.rules)
+    os.environ["PROMPT_ROUTER_SKILLS_RULES"] = os.path.abspath(x.rules)
 spec = importlib.util.spec_from_file_location("r", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks", "skill_router.py"))
 r = importlib.util.module_from_spec(spec); spec.loader.exec_module(r)
 tp = fn = fp = 0

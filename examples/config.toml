@@ -1,0 +1,77 @@
+# Copy to ~/.config/prompt-router/config.toml and replace every model id with yours.
+default_level = "standard"          # when no rule matches
+
+[[levels]]                          # weakest first
+name = "light"
+model = "your-small-model"
+effort = "low"
+criteria = "Simple mechanical work: a short question, a git command, rename, reformat."
+
+[[levels]]
+name = "standard"
+model = "your-main-model"
+effort = "medium"
+criteria = "Ordinary, well defined work: a local bug, a small feature, an e-mail."
+
+[[levels]]
+name = "deep"
+model = "your-strongest-model"
+effort = "high"
+criteria = "Several files or steps, unknown cause, research, design, a decision with stakes."
+also = ["another-model-as-strong"]  # ids a session may run on that count as this level
+
+[[rules]]
+level = "light"
+pattern = '^\s*(rename|format|git (status|log|diff))\b'
+
+[[rules]]
+level = "deep"
+pattern = '\b(architecture|root cause|migrat\w+|security)\b'
+
+[engine]                            # what `prompt-router run` calls; {model} and {effort} are filled in
+type = "command"
+command = ["your-agent", "--model", "{model}"]
+# or any OpenAI-compatible endpoint:
+# type = "openai"
+# base_url = "http://127.0.0.1:8080/v1"
+# api_key_env = "MY_API_KEY"
+
+# [classifier]                      # without it: your rules only, nothing leaves the machine
+# type = "model"                    # your rules first, then a decision model for the rest
+# provider = "jev"                  # the default: TypeSafe's choice model, key in TYPESAFE_API_KEY
+#
+# provider = "openrouter"           # or "openai" (key in OPENROUTER_API_KEY, OPENAI_API_KEY)
+# model = "a-small-model-there"
+#
+# provider = "ollama"               # local
+# model = "your-local-model"
+#
+# provider = "custom"               # any OpenAI-compatible endpoint
+# base_url = "http://127.0.0.1:8080/v1"
+# model = "your-model"
+# key_env = "MY_API_KEY"            # optional
+#
+# provider = "command"              # any command line agent, the question goes to stdin
+# command = ["your-agent", "--model", "{model}"]
+# model = "a-small-model"
+
+[safety]
+sensitive_pattern = '\b(sudo|password|passwd|passphrase)\b'   # never sent to a classifier
+# sensitive_level = "deep"
+# keep_effort = true                # never go below the effort you picked
+
+# [catalog]                         # where the existing ids are listed, to warn about unknown or superseded ones
+# url = "http://127.0.0.1:8080/v1/models"
+# api_key_env = "MY_API_KEY"
+# command = ["your-agent", "models"]   # one id per line
+# file = "~/models.txt"
+#
+# [superseded]
+# "old-model" = "new-model"
+
+# [skills]                          # which skills a prompt needs, by the rules of rules.json
+# mode = "both"                     # both, rules, reminder or off
+# skill_dirs = []                   # more folders of skills
+# [skills.filter]                   # a decision model drops the suggestions that do not fit
+# provider = "jev"                  # same providers as [classifier]
+# threshold = 0.10
