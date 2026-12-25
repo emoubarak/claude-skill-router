@@ -1,4 +1,4 @@
-"""The config file: where it is and what it means. No model or level of yours is built in; classifier providers are in classify.py."""
+"""The config file: where it is and what it means. No model or level name of yours is built in."""
 import os
 import re
 import tomllib
