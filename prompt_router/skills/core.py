@@ -5,6 +5,7 @@ Settings come from the environment, else config.toml (needs Python 3.11), else t
 """
 import json
 import os
+import random
 import re
 import time
 
@@ -51,6 +52,12 @@ def settings():
         variable = f"PROMPT_ROUTER_SKILLS_{key.upper()}"
         if variable in os.environ:
             out[key] = os.environ[variable]
+    given = os.environ.get("PROMPT_ROUTER_SKILLS_FILTER")
+    if given is not None:       # "off", or the [skills.filter] table as JSON
+        try:
+            out["filter"] = None if given in ("", "off") else json.loads(given)
+        except ValueError:
+            out["filter"] = None
     for key in ("rules", "state", "log"):
         out[key] = os.path.expanduser(out[key]) if out[key] else ""
     return out
@@ -144,6 +151,14 @@ def candidates(prompt, cwd, adapter, cfg=None):
     return out
 
 
+def _forget(folder, days=30):
+    """A session's memory of what it was offered is of no use after a month."""
+    for name in os.listdir(folder):
+        path = os.path.join(folder, name)
+        if time.time() - os.path.getmtime(path) > days * 86400:
+            os.unlink(path)
+
+
 def suggest(prompt, cwd, sid, adapter):
     """(new skills with their reason, rules config): each skill once per session, and logged."""
     s = settings()
@@ -169,6 +184,8 @@ def suggest(prompt, cwd, sid, adapter):
                                     "start": prompt[:160]}, ensure_ascii=False) + "\n")
         if new:
             os.makedirs(s["state"], exist_ok=True)
+            if random.random() < 0.02:
+                _forget(s["state"])
             with open(seen_file, "a") as f:
                 f.write("".join(n + "\n" for n, _ in new))
     except OSError:
