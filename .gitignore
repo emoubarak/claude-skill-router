@@ -3,3 +3,6 @@ __pycache__/
 results/
 gold*.jsonl
 !examples/gold.example.jsonl
+
+# your settings and data, never committed to this repository
+/instance/
