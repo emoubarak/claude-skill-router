@@ -26,7 +26,8 @@ Then copy [examples/rules.example.json](examples/rules.example.json) to `~/.conf
 the words to yours. On the next prompt, the agent gets:
 
 ```text
-$ echo '{"prompt":"check the search console alerts and open a ticket"}' | skill-router hook
+$ echo '{"prompt":"check the search console alerts and open a ticket"}' \
+  | skill-router hook
 # added to the agent's context:
 [skills] Skills that fit this message: seo (SEO, Search Console), create-issue (GitHub ticket).
 Before any other action, load them with the Skill tool (several calls in the same reply);
